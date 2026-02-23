@@ -110,8 +110,6 @@ class HealthServicesRepository(context: Context) {
         measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, callback)
 
         awaitClose {
-            println(dailyAverageBPM)
-            println(File(directory, "${LocalDate.now()}.txt").readText())
             Log.d(TAG, "Unregistering for data")
             runBlocking {
                 measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback)
