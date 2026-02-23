@@ -2,7 +2,7 @@
  * Copyright 2022 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
+ * you may not use this dailyBPMData except in compliance with the License.
  * You may obtain a copy of the License at
  *
  *     https://www.apache.org/licenses/LICENSE-2.0
@@ -31,6 +31,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -39,6 +43,31 @@ import kotlinx.coroutines.runBlocking
 class HealthServicesRepository(context: Context) {
     private val healthServicesClient = HealthServices.getClient(context)
     private val measureClient = healthServicesClient.measureClient
+
+    private val directory = context.filesDir
+    private val dailyBPMData = File(directory, "${LocalDate.now()}.txt")
+
+
+    val dailyAverageBPM: Double?
+        get() {
+            var bpmSum = 0.0
+            var sampleCount = 0
+
+            try {
+                dailyBPMData.forEachLine { line ->
+                    val bpm = line.trim().substringBefore(" ").toDouble()
+                    bpmSum += bpm
+                    sampleCount++
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, e.message.toString())
+            }
+
+            if (sampleCount < 20) {
+                return null
+            }
+            return bpmSum / sampleCount
+        }
 
     suspend fun hasHeartRateCapability(): Boolean {
         val capabilities = measureClient.getCapabilitiesAsync().await()
@@ -53,6 +82,7 @@ class HealthServicesRepository(context: Context) {
      * [callbackFlow] is used to bridge between a callback-based API and Kotlin flows.
      */
     fun heartRateMeasureFlow() = callbackFlow {
+
         val callback = object : MeasureCallback {
             override fun onAvailabilityChanged(
                 dataType: DeltaDataType<*, *>,
@@ -66,6 +96,13 @@ class HealthServicesRepository(context: Context) {
 
             override fun onDataReceived(data: DataPointContainer) {
                 val heartRateBpm = data.getData(DataType.HEART_RATE_BPM)
+                heartRateBpm.forEach { sampleDataPoint ->
+                    try {
+                        dailyBPMData.appendText("${sampleDataPoint.value} ${sampleDataPoint.timeDurationFromBoot}\n")
+                    } catch (e: Exception) {
+                        Log.e(TAG, e.message.toString())
+                    }
+                }
                 trySendBlocking(MeasureMessage.MeasureData(heartRateBpm))
             }
         }
@@ -81,6 +118,25 @@ class HealthServicesRepository(context: Context) {
             }
         }
     }
+
+    fun deleteFilesOlderThanThirtyDays(directory: File) {
+        val cutoffDate = LocalDate.now().minusDays(30)
+
+        directory.listFiles()?.forEach { file ->
+            val nameWithoutExtension = file.nameWithoutExtension
+
+            try {
+                val fileDate = LocalDate.parse(nameWithoutExtension)
+
+                if (fileDate.isBefore(cutoffDate)) {
+                    file.delete()
+                }
+            } catch (e: Exception) {
+
+            }
+        }
+    }
+
 }
 
 sealed class MeasureMessage {
