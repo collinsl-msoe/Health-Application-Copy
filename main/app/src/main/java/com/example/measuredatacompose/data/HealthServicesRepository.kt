@@ -27,9 +27,12 @@ import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import androidx.health.services.client.data.SampleDataPoint
 import com.example.measuredatacompose.TAG
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.time.LocalDate
@@ -45,13 +48,13 @@ class HealthServicesRepository(context: Context) {
     private val measureClient = healthServicesClient.measureClient
 
     private val directory = context.filesDir
-    private val dailyBPMData = File(directory, "${LocalDate.now()}.txt")
-
 
     val dailyAverageBPM: Double?
         get() {
             var bpmSum = 0.0
             var sampleCount = 0
+
+            val dailyBPMData = File(directory, "${LocalDate.now()}.txt")
 
             try {
                 dailyBPMData.forEachLine { line ->
@@ -60,7 +63,7 @@ class HealthServicesRepository(context: Context) {
                     sampleCount++
                 }
             } catch (e: Exception) {
-                Log.e(TAG, e.message.toString())
+
             }
 
             if (sampleCount < 20) {
@@ -96,13 +99,9 @@ class HealthServicesRepository(context: Context) {
 
             override fun onDataReceived(data: DataPointContainer) {
                 val heartRateBpm = data.getData(DataType.HEART_RATE_BPM)
-                heartRateBpm.forEach { sampleDataPoint ->
-                    try {
-                        dailyBPMData.appendText("${sampleDataPoint.value} ${sampleDataPoint.timeDurationFromBoot}\n")
-                    } catch (e: Exception) {
-                        Log.e(TAG, e.message.toString())
-                    }
-                }
+
+                writeHeartRateData(directory, heartRateBpm)
+
                 trySendBlocking(MeasureMessage.MeasureData(heartRateBpm))
             }
         }
@@ -111,6 +110,8 @@ class HealthServicesRepository(context: Context) {
         measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, callback)
 
         awaitClose {
+            println(dailyAverageBPM)
+            println(File(directory, "${LocalDate.now()}.txt").readText())
             Log.d(TAG, "Unregistering for data")
             runBlocking {
                 measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback)
@@ -119,7 +120,33 @@ class HealthServicesRepository(context: Context) {
         }
     }
 
-    fun deleteFilesOlderThanThirtyDays(directory: File) {
+    private fun writeHeartRateData(directory: File, heartRateBpm: List<SampleDataPoint<Double>>) {
+
+        CoroutineScope(Dispatchers.IO).launch {
+
+            val todayFile = File(directory, "${LocalDate.now()}.txt")
+
+            try {
+
+                if (!todayFile.exists()) {
+                    deleteFilesOlderThanThirtyDays(directory)
+                }
+
+                val textToAppend = buildString {
+                    heartRateBpm.forEach { sample ->
+                        append("${sample.value} ${sample.timeDurationFromBoot}\n")
+                    }
+                }
+
+                todayFile.appendText(textToAppend)
+
+            } catch (e: Exception) {
+                Log.e(TAG, "File write error", e)
+            }
+        }
+    }
+
+    private fun deleteFilesOlderThanThirtyDays(directory: File) {
         val cutoffDate = LocalDate.now().minusDays(30)
 
         directory.listFiles()?.forEach { file ->
