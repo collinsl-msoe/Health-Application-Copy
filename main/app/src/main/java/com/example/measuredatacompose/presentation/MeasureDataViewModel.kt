@@ -21,6 +21,7 @@ import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.measuredatacompose.data.Bpm
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.MeasureMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +57,10 @@ class MeasureDataViewModel(
                         .collect { measureMessage ->
                             when (measureMessage) {
                                 is MeasureMessage.MeasureData -> {
-                                    hr.value = measureMessage.data.last().value
+                                    measureMessage.data.lastOrNull()?.let { bpm ->
+                                        hr.value = bpm.value
+                                        availability.value = bpm.availability
+                                    }
                                 }
                                 is MeasureMessage.MeasureAvailability -> {
                                     availability.value = measureMessage.availability
