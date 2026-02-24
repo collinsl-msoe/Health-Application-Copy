@@ -14,7 +14,8 @@ import java.time.Instant
  * @param availability The availability of the sensor at the time of the measurement.
  */
 data class Bpm(
-    val value: Double,
+    val value: Double?,
     val timestamp: Instant,
-    val availability: DataTypeAvailability
+    val availability: DataTypeAvailability,
+    val isAccurate: Boolean
 )

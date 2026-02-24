@@ -84,7 +84,8 @@ class HealthServicesRepository(context: Context) {
                     Bpm(
                         value = it.value,
                         timestamp = Instant.ofEpochMilli(bootTime + it.timeDurationFromBoot.toMillis()),
-                        availability = currentAvailability
+                        availability = currentAvailability,
+                        isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE
                     )
                 }
                 if (bpmEvents.isNotEmpty()) {
