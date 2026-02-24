@@ -27,6 +27,7 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -37,8 +38,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -120,6 +119,7 @@ class HealthServicesRepository(context: Context) {
                     )
                 }
                 if (bpmEvents.isNotEmpty()) {
+                    writeHeartRateData(bpmEvents)
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                 }
             }
@@ -137,7 +137,7 @@ class HealthServicesRepository(context: Context) {
         }
     }
 
-    private fun writeHeartRateData(directory: File, heartRateBpm: List<SampleDataPoint<Double>>) {
+    private fun writeHeartRateData(heartRateBpm: List<Bpm>) {
 
         CoroutineScope(Dispatchers.IO).launch {
 
@@ -150,8 +150,10 @@ class HealthServicesRepository(context: Context) {
                 }
 
                 val textToAppend = buildString {
-                    heartRateBpm.forEach { sample ->
-                        append("${sample.value} ${sample.timeDurationFromBoot}\n")
+                    heartRateBpm.forEach { bpm ->
+                        if (bpm.value != null) {
+                            append("${bpm.value} ${bpm.timestamp}\n")
+                        }
                     }
                 }
 
