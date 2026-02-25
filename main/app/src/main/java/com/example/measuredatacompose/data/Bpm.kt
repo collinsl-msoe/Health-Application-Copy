@@ -12,6 +12,7 @@ import java.time.Instant
  * @param value The heart rate in beats per minute (BPM).
  * @param timestamp The time at which the measurement was taken.
  * @param availability The availability of the sensor at the time of the measurement.
+ * @param isAccurate Whether the sensor is capable of providing a more accurate measurement.
  */
 data class Bpm(
     val value: Double?,
