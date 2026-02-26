@@ -18,8 +18,13 @@ package com.example.measuredatacompose
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.example.measuredatacompose.data.HealthServicesRepository
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.BlendMode.Companion.Screen
 import com.example.measuredatacompose.presentation.MeasureDataApp
+import com.example.measuredatacompose.presentation.NotSupportedScreen
+import com.example.measuredatacompose.presentation.Screen1
+import com.example.measuredatacompose.Navigator
+import com.example.measuredatacompose.Screen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,7 +33,20 @@ class MainActivity : ComponentActivity() {
         val healthServicesRepository = (application as MainApplication).healthServicesRepository
 
         setContent {
-            MeasureDataApp(healthServicesRepository = healthServicesRepository)
+            //MeasureDataApp(healthServicesRepository = healthServicesRepository)
+            screenTest().invoke()
         }
+    }
+
+    @Composable
+    fun screenTest(): @Composable () -> Unit{
+        val navigator = Navigator(
+            arrayOf(
+                Screen{ Screen1() },
+                Screen{ NotSupportedScreen() }
+            )
+        )
+        navigator.right()
+        return navigator.getCurrentScreenContent()
     }
 }
