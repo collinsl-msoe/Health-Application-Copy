@@ -19,21 +19,40 @@ import java.util.UUID
 /**
  * Singleton utility for MQTT messaging over Wi-Fi.
  * Implements an inactivity timeout and responds to network changes to save battery.
+ * Logs system operations to the Android log.
+ * Object keyword enforces singleton pattern
+ * Exponential backoff is handled by the HiveMQ library.
  */
+// TODO add pending queue to to store messages
+//  if they are published while the client is connecting or disconnected
+// maybe set it up where the listener is a queue object
+// and we have an internal listener attached to that queue? then we only remove it from the queue
+// if it actually gets published
 object Messaging {
     private const val TAG = "Messaging"
     private var mqttClient: Mqtt5AsyncClient? = null
+    // used for termination timer, job class allows for timer reset
     private var terminationJob: Job? = null
+    // like with health services, this allows for async processing so we dont block the UI
+    // when sending data
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    // this notifies the app when Wi-Fi is lost
     private var connectivityManager: ConnectivityManager? = null
 
+    // network callback for when wifi is lost, gets put back on the callstack
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        // onlost is called when wifi is lost to prevent silent disconnects
         override fun onLost(network: Network) {
             Log.d(TAG, "Wi-Fi lost, disconnecting MQTT client")
             disconnect()
         }
     }
 
+    /**
+     * Checks to see if a wifi connection is available.
+     * @param context Application context
+     * @return true if wifi is available, false otherwise
+     */
     private fun isWifiAvailable(context: Context): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = cm.activeNetwork ?: return false
@@ -42,7 +61,7 @@ object Messaging {
     }
 
     /**
-     * Connects to the MQTT broker if Wi-Fi is available.
+     * Connects to the MQTT broker if wifi is available.
      * @param context Application context
      * @param brokerAddress IP or hostname of the broker
      */
@@ -56,6 +75,7 @@ object Messaging {
         if (mqttClient?.state?.isConnected == true) return
 
         if (connectivityManager == null) {
+            // only trigger callback for wifi changes
             connectivityManager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val request = NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -64,12 +84,14 @@ object Messaging {
         }
 
         mqttClient = Mqtt5Client.builder()
+            // sets random identifier to avoid collisions with other watches
             .identifier("WearOS-${UUID.randomUUID().toString().take(8)}")
             .serverHost(brokerAddress)
             .serverPort(1883)
             .automaticReconnectWithDefaultConfig()
             .buildAsync()
 
+        //TODO add retry logic
         mqttClient?.connect()?.whenComplete { _, throwable ->
             if (throwable != null) {
                 Log.e(TAG, "Failed to connect to broker", throwable)
@@ -81,15 +103,20 @@ object Messaging {
     }
 
     /**
-     * Publishes a JSON payload to a specific topic.
-     * Resets the inactivity timer upon success.
+     * Publishes a JSON payload to a broker.
+     * Resets the inactivity timer upon successful publish
+     * @param topic MQTT topic to publish to
+     * @param jsonPayload JSON payload to publish
      */
+    //TODO might need to change from JSON to something else depending on what portal teams are doing
     fun publish(topic: String, jsonPayload: String) {
+        // check and see if the client is connected, if not, return
         val client = mqttClient ?: run {
             Log.w(TAG, "Client not connected, cannot publish")
             return
         }
-
+        // otherwise publish data to broker
+        // retry for timeout issues should be handled inside the HiveMQ lib
         client.publishWith()
             .topic(topic)
             .payload(jsonPayload.toByteArray())
