@@ -21,6 +21,7 @@ import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.measuredatacompose.data.Bpm
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.MeasureMessage
 import kotlinx.coroutines.flow.MutableStateFlow

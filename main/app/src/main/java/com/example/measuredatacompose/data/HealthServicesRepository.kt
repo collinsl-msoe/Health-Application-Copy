@@ -26,12 +26,13 @@ import androidx.health.services.client.data.DataPointContainer
 import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
-import androidx.health.services.client.data.SampleDataPoint
 import com.example.measuredatacompose.TAG
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -40,8 +41,6 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -61,13 +60,22 @@ class HealthServicesRepository(context: Context) {
     }
 
     /**
-     * Returns a cold flow. When activated, the flow will register a callback for heart rate data
-     * and start to emit messages. When the consuming coroutine is cancelled, the measure callback
-     * is unregistered.
+     * Returns a cold flow of [MeasureMessage] containing heart rate data.
      *
-     * [callbackFlow] is used to bridge between a callback-based API and Kotlin flows.
+     * When the flow is collected, it registers a `MeasureCallback` to receive heart rate
+     * data from Health Services. The callback is unregistered when the consuming coroutine is
+     * cancelled.
+     *
+     * The flow emits [MeasureMessage.MeasureData] containing a list of [Bpm] objects, or
+     * [MeasureMessage.MeasureAvailability] when the availability of the heart rate sensor
+     * changes.
+     *
+     * [callbackFlow] is used to bridge the callback-based API of Health Services with Kotlin
+     * Flows.
+     *
+     * @return a [Flow] of [MeasureMessage]
      */
-    fun heartRateMeasureFlow() = callbackFlow {
+    fun heartRateMeasureFlow(): Flow<MeasureMessage> = callbackFlow {
         var currentAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
 
         val callback = object : MeasureCallback {
@@ -75,10 +83,10 @@ class HealthServicesRepository(context: Context) {
                 dataType: DeltaDataType<*, *>,
                 availability: Availability,
             ) {
-                // Only send back DataTypeAvailability (not LocationAvailability)
+                // only send back DataTypeAvailability (not LocationAvailability)
                 if (availability is DataTypeAvailability) {
                     currentAvailability = availability
-                    trySendBlocking(MeasureMessage.MeasureAvailability(availability))
+                    trySendBlocking(MeasureMessage.MeasureAvailability(currentAvailability))
                 }
             }
 
@@ -96,7 +104,6 @@ class HealthServicesRepository(context: Context) {
                     writeHeartRateData(bpmEvents)
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                 }
-
             }
         }
 
