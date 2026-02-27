@@ -56,7 +56,10 @@ class MeasureDataViewModel(
                         .collect { measureMessage ->
                             when (measureMessage) {
                                 is MeasureMessage.MeasureData -> {
-                                    hr.value = measureMessage.data.last().value
+                                    measureMessage.data.lastOrNull()?.let { bpm ->
+                                        hr.value = bpm.value!!
+                                        availability.value = bpm.availability
+                                    }
                                 }
                                 is MeasureMessage.MeasureAvailability -> {
                                     availability.value = measureMessage.availability

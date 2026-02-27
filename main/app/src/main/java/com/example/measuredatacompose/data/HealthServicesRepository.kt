@@ -16,6 +16,7 @@
 package com.example.measuredatacompose.data
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.concurrent.futures.await
 import androidx.health.services.client.HealthServices
@@ -34,16 +35,11 @@ import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
-import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -72,6 +68,7 @@ class HealthServicesRepository(context: Context) {
      * [callbackFlow] is used to bridge between a callback-based API and Kotlin flows.
      */
     fun heartRateMeasureFlow() = callbackFlow {
+        var currentAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
 
         val callback = object : MeasureCallback {
             override fun onAvailabilityChanged(
@@ -80,16 +77,26 @@ class HealthServicesRepository(context: Context) {
             ) {
                 // Only send back DataTypeAvailability (not LocationAvailability)
                 if (availability is DataTypeAvailability) {
+                    currentAvailability = availability
                     trySendBlocking(MeasureMessage.MeasureAvailability(availability))
                 }
             }
 
             override fun onDataReceived(data: DataPointContainer) {
-                val heartRateBpm = data.getData(DataType.HEART_RATE_BPM)
+                val bootTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+                val bpmEvents = data.getData(DataType.HEART_RATE_BPM).map {
+                    Bpm(
+                        value = it.value,
+                        timestamp = Instant.ofEpochMilli(bootTime + it.timeDurationFromBoot.toMillis()),
+                        availability = currentAvailability,
+                        isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE
+                    )
+                }
+                if (bpmEvents.isNotEmpty()) {
+                    writeHeartRateData(bpmEvents)
+                    trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
+                }
 
-                writeHeartRateData(directory, heartRateBpm)
-
-                trySendBlocking(MeasureMessage.MeasureData(heartRateBpm))
             }
         }
 
@@ -105,7 +112,7 @@ class HealthServicesRepository(context: Context) {
         }
     }
 
-    private fun writeHeartRateData(directory: File, heartRateBpm: List<SampleDataPoint<Double>>) {
+    private fun writeHeartRateData(heartRateBpm: List<Bpm>) {
 
         CoroutineScope(Dispatchers.IO).launch {
 
@@ -120,7 +127,7 @@ class HealthServicesRepository(context: Context) {
                         dailyBPMAverages.delete()
                     }
 
-                    var lastDay = getMostRecentPreviousFile(directory)
+                    val lastDay = getMostRecentPreviousFile(directory)
 
                     if (lastDay != null) {
                         val dailyAverage = getDailyBPMAverage(lastDay)
@@ -135,8 +142,10 @@ class HealthServicesRepository(context: Context) {
                 }
 
                 val textToAppend = buildString {
-                    heartRateBpm.forEach { sample ->
-                        append("${sample.value} ${sample.timeDurationFromBoot}\n")
+                    heartRateBpm.forEach { bpm ->
+                        if (bpm.value != null) {
+                            append("${bpm.value} ${bpm.timestamp}\n")
+                        }
                     }
                 }
 
@@ -216,5 +225,5 @@ class HealthServicesRepository(context: Context) {
 
 sealed class MeasureMessage {
     class MeasureAvailability(val availability: DataTypeAvailability) : MeasureMessage()
-    class MeasureData(val data: List<SampleDataPoint<Double>>) : MeasureMessage()
+    class MeasureData(val data: List<Bpm>) : MeasureMessage()
 }
