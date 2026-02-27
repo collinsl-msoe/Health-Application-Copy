@@ -57,3 +57,5 @@ git push -uf origin main
 * Logan Collins: collinsl@msoe.edu
 
 ## Credits/acknowledgements
+
+The starting point for this lab is based on the [Open Source Health Services Sample](https://github.com/android/health-samples) written by the Android Orginization 
