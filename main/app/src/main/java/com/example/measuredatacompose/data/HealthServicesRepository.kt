@@ -36,8 +36,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.BufferedOutputStream
+import java.io.DataOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -49,28 +53,7 @@ class HealthServicesRepository(context: Context) {
 
     private val directory = context.filesDir
 
-    val dailyAverageBPM: Double?
-        get() {
-            var bpmSum = 0.0
-            var sampleCount = 0
-
-            val dailyBPMData = File(directory, "${LocalDate.now()}.txt")
-
-            try {
-                dailyBPMData.forEachLine { line ->
-                    val bpm = line.trim().substringBefore(" ").toDouble()
-                    bpmSum += bpm
-                    sampleCount++
-                }
-            } catch (e: Exception) {
-
-            }
-
-            if (sampleCount < 20) {
-                return null
-            }
-            return bpmSum / sampleCount
-        }
+    private val dailyBPMAverages = File(directory, "bpmAverages.bin")
 
     suspend fun hasHeartRateCapability(): Boolean {
         val capabilities = measureClient.getCapabilitiesAsync().await()
@@ -147,6 +130,23 @@ class HealthServicesRepository(context: Context) {
 
                 if (!todayFile.exists()) {
                     deleteFilesOlderThanThirtyDays(directory)
+
+                    if (isFileOneYearOld(dailyBPMAverages)) {
+                        dailyBPMAverages.delete()
+                    }
+
+                    val lastDay = getMostRecentPreviousFile(directory)
+
+                    if (lastDay != null) {
+                        val dailyAverage = getDailyBPMAverage(lastDay)
+
+                        if (dailyAverage != null) {
+                            DataOutputStream(BufferedOutputStream(FileOutputStream(dailyBPMAverages, true)))
+                                .use {
+                                    it.writeDouble(dailyAverage)
+                                }
+                        }
+                    }
                 }
 
                 val textToAppend = buildString {
@@ -165,6 +165,27 @@ class HealthServicesRepository(context: Context) {
         }
     }
 
+    fun getDailyBPMAverage(dailyBPMData: File = File(directory, "${LocalDate.now()}.txt")): Double? {
+        var bpmSum = 0.0
+        var sampleCount = 0
+
+        try {
+            dailyBPMData.forEachLine { line ->
+                val bpm = line.trim().substringBefore(" ").toDouble()
+                bpmSum += bpm
+                sampleCount++
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "file reading error", e)
+            return null
+        }
+
+        if (sampleCount < 20) {
+            return null
+        }
+        return bpmSum / sampleCount
+    }
+
     private fun deleteFilesOlderThanThirtyDays(directory: File) {
         val cutoffDate = LocalDate.now().minusDays(30)
 
@@ -181,6 +202,31 @@ class HealthServicesRepository(context: Context) {
 
             }
         }
+    }
+
+    private fun isFileOneYearOld(file: File): Boolean {
+        if (!file.exists()) return false
+
+        val lastModifiedInstant = Instant.ofEpochMilli(file.lastModified())
+        val oneYearAgo = Instant.now().minus(365, ChronoUnit.DAYS)
+
+        return lastModifiedInstant.isBefore(oneYearAgo)
+    }
+
+    private fun getMostRecentPreviousFile(directory: File): File? {
+        val today = LocalDate.now()
+        val dateRegex = Regex("\\d{4}-\\d{2}-\\d{2}")
+
+        return directory.listFiles()
+            ?.filter { file ->
+                dateRegex.matches(file.nameWithoutExtension)
+            }
+            ?.mapNotNull { file ->
+                val date = LocalDate.parse(file.nameWithoutExtension)
+                if (date.isBefore(today)) Pair(date, file) else null
+            }
+            ?.maxByOrNull { it.first }
+            ?.second
     }
 
 }
