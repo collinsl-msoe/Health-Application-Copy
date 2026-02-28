@@ -214,15 +214,15 @@ class HealthServicesRepository(context: Context) {
 
     private fun getMostRecentPreviousFile(directory: File): File? {
         val today = LocalDate.now()
+        val dateRegex = Regex("\\d{4}-\\d{2}-\\d{2}")
 
         return directory.listFiles()
+            ?.filter { file ->
+                dateRegex.matches(file.nameWithoutExtension)
+            }
             ?.mapNotNull { file ->
-                try {
-                    val date = LocalDate.parse(file.nameWithoutExtension)
-                    if (date.isBefore(today)) Pair(date, file) else null
-                } catch (e: Exception) {
-                    null
-                }
+                val date = LocalDate.parse(file.nameWithoutExtension)
+                if (date.isBefore(today)) Pair(date, file) else null
             }
             ?.maxByOrNull { it.first }
             ?.second
