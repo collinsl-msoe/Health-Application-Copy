@@ -41,6 +41,7 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
