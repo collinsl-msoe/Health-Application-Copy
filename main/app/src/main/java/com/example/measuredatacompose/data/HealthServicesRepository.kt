@@ -89,7 +89,7 @@ class HealthServicesRepository(context: Context) {
      * changes.
      *
      * [callbackFlow] is used to bridge the callback-based API of Health Services with Kotlin
-     * Flows.
+     * Flows. It doesn't run until something actually calls .collect() on the flow
      *
      * @return a [Flow] of [MeasureMessage]
      */
@@ -128,6 +128,7 @@ class HealthServicesRepository(context: Context) {
         Log.d(TAG, "Registering for data")
         measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, callback)
 
+        // awaitClose suspends the coroutine and keeps the flow active
         awaitClose {
             Log.d(TAG, "Unregistering for data")
             runBlocking {
@@ -185,6 +186,10 @@ class HealthServicesRepository(context: Context) {
 
 }
 
+/**
+ * This class represents a set of heart rate measurements
+ * It contains instances of the BPM domain classes batched
+ */
 sealed class MeasureMessage {
     class MeasureAvailability(val availability: DataTypeAvailability) : MeasureMessage()
     class MeasureData(val data: List<Bpm>) : MeasureMessage()

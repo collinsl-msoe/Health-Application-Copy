@@ -1,0 +1,83 @@
+package tests
+
+import android.content.Context
+import android.util.Log
+import com.example.measuredatacompose.data.Bpm
+import com.example.measuredatacompose.data.MeasureMessage
+import com.example.measuredatacompose.data.Messaging
+import androidx.health.services.client.data.DataTypeAvailability
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import java.time.Instant
+import kotlin.random.Random
+
+/**
+ * MessageTest is a simulation to replicate the alert flow.
+ * It generates fake Heart Rate data, connects to the MQTT broker via the [Messaging] object,
+ * then consumes the generated flow and publishes data to the broker.
+ */
+class MessageTest(private val context: Context) {
+
+    /**
+     * This function replicates the alert flow by connecting the fake data generator
+     * to the MQTT messaging utility
+     */
+    fun startMessagingTest(scope: CoroutineScope, brokerAddress: String) {
+        // init the MQTT connection using the passed in broker address
+        Messaging.connect(context, brokerAddress)
+
+        // start collecting from tje fake data source
+        scope.launch {
+            testingMeasureFlow().collect { message ->
+                when (message) {
+                    is MeasureMessage.MeasureData -> {
+                        val lastBpm = message.data.lastOrNull()
+                        if (lastBpm != null) {
+
+                            // check for the alert condition & publish if alerting
+                            if ((lastBpm.value ?: 0.0) > 100.0) {
+                                Messaging.publish(
+                                    "wearos/alerts", 
+                                    "{\"alert\": \"High Heart Rate Detected\", \"bpm\": ${lastBpm.value}}"
+                                )
+                            }
+                        }
+                    }
+                    is MeasureMessage.MeasureAvailability -> {
+                        Log.d("MessageTest", "Fake sensor availability: ${message.availability}")
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Generates a flow of fake [MeasureMessage] objects
+     */
+    fun testingMeasureFlow(): Flow<MeasureMessage> = flow {
+        // emit that the sensor is available
+        emit(MeasureMessage.MeasureAvailability(DataTypeAvailability.AVAILABLE))
+
+        // loop to generate heart rate readings
+        while (true) {
+            // Generate a random heart rate between 60 and 120 BPM
+            val fakeBpmValue = Random.nextDouble(60.0, 125.0)
+            
+            val bpm = Bpm(
+                value = fakeBpmValue,
+                timestamp = Instant.now(),
+                availability = DataTypeAvailability.AVAILABLE,
+                isAccurate = true
+            )
+
+            // emit the fake data point
+            emit(MeasureMessage.MeasureData(listOf(bpm)))
+
+            // wait 2 seconds before generating the next reading
+            delay(2000)
+        }
+    }
+}
