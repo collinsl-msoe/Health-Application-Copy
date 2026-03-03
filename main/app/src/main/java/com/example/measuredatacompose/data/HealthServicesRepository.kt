@@ -27,6 +27,7 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
+import com.example.measuredatacompose.presentation.MeasureDataViewModel
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +80,7 @@ class HealthServicesRepository(context: Context) {
     fun heartRateMeasureFlow(): Flow<MeasureMessage> = callbackFlow {
         var currentAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
 
+
         val callback = object : MeasureCallback {
             override fun onAvailabilityChanged(
                 dataType: DeltaDataType<*, *>,
@@ -90,7 +92,7 @@ class HealthServicesRepository(context: Context) {
                     trySendBlocking(MeasureMessage.MeasureAvailability(currentAvailability))
                 }
             }
-
+            //Added a canRecord variable to Bpm that is required in the writeHeartRateData function
             override fun onDataReceived(data: DataPointContainer) {
                 val bootTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
                 val bpmEvents = data.getData(DataType.HEART_RATE_BPM).map {
@@ -98,7 +100,8 @@ class HealthServicesRepository(context: Context) {
                         value = it.value,
                         timestamp = Instant.ofEpochMilli(bootTime + it.timeDurationFromBoot.toMillis()),
                         availability = currentAvailability,
-                        isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE
+                        isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE,
+                        canRecord = MeasureDataViewModel.CanRecord.get()
                     )
                 }
                 if (bpmEvents.isNotEmpty()) {
@@ -149,10 +152,10 @@ class HealthServicesRepository(context: Context) {
                         }
                     }
                 }
-
+                //Added the condition of bpm having the canRecord value as true
                 val textToAppend = buildString {
                     heartRateBpm.forEach { bpm ->
-                        if (bpm.value != null) {
+                        if (bpm.value != null && bpm.canRecord) {
                             append("${bpm.value} ${bpm.timestamp}\n")
                         }
                     }

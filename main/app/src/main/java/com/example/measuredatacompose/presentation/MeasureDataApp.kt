@@ -20,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.wear.compose.material3.AppScaffold
 import com.example.measuredatacompose.PERMISSION
@@ -42,24 +44,24 @@ fun MeasureDataApp(
                     healthServicesRepository = healthServicesRepository,
                 ),
             )
-            val enabled by viewModel.enabled.collectAsState()
+            //val enabled by viewModel.enabled.collectAsState()
             val hr by viewModel.hr
             val availability by viewModel.availability
             val uiState by viewModel.uiState
 
             if (uiState == UiState.Supported) {
-                val permissionState = rememberPermissionState(
-                    permission = PERMISSION,
-                    onPermissionResult = { granted ->
-                        if (granted) viewModel.toggleEnabled()
-                    },
-                )
+                //val permissionState = rememberPermissionState(
+                //    permission = PERMISSION,
+                //    onPermissionResult = { granted ->
+                //        if (granted) viewModel.toggleEnabled()
+                //    },
+                //)
                 MeasureDataScreen(
                     hr = hr,
                     availability = availability,
-                    enabled = enabled,
-                    onButtonClick = { viewModel.toggleEnabled() },
-                    permissionState = permissionState,
+                    //enabled = enabled,
+                    //onButtonClick = { viewModel.toggleEnabled() },
+                    //permissionState = permissionState,
                 )
             } else if (uiState == UiState.NotSupported) {
                 NotSupportedScreen()
