@@ -62,7 +62,7 @@ class HealthServicesRepository(context: Context) {
     }
 
     /**
-     * Returns a cold flow of [MeasureMessage] containing heart rate data.$$$$$
+     * Returns a cold flow of [MeasureMessage] containing heart rate data.
      *
      * When the flow is collected, it registers a `MeasureCallback` to receive heart rate
      * data from Health Services. The callback is unregistered when the consuming coroutine is
