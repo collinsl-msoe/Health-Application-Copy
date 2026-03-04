@@ -139,6 +139,7 @@ class HealthServicesRepository(context: Context) {
 
                     if (lastDay != null) {
                         val dailyAverage = getDailyBPMAverage(lastDay)
+                        println(dailyAverage)
 
                         if (dailyAverage != null) {
                             DataOutputStream(BufferedOutputStream(FileOutputStream(dailyBPMAverages, true)))
@@ -191,13 +192,17 @@ class HealthServicesRepository(context: Context) {
 
         directory.listFiles()?.forEach { file ->
             val nameWithoutExtension = file.nameWithoutExtension
+            val dateRegex = Regex("\\d{4}-\\d{2}-\\d{2}")
 
             try {
-                val fileDate = LocalDate.parse(nameWithoutExtension)
+                if (nameWithoutExtension.matches(dateRegex)) {
+                    val fileDate = LocalDate.parse(nameWithoutExtension)
 
-                if (fileDate.isBefore(cutoffDate)) {
-                    file.delete()
+                    if (fileDate.isBefore(cutoffDate)) {
+                        file.delete()
+                    }
                 }
+
             } catch (e: Exception) {
 
             }
