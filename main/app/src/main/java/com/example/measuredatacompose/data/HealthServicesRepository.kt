@@ -121,6 +121,8 @@ class HealthServicesRepository(context: Context) {
                 if (bpmEvents.isNotEmpty()) {
                     writeHeartRateData(bpmEvents)
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
+                    // in here is where we will add the alert conditional. maybe it makes sense to
+                    // maybe a channel?
                 }
             }
         }
@@ -136,6 +138,10 @@ class HealthServicesRepository(context: Context) {
             }
         }
     }
+
+    // then here we will have the channel or queue object in the class that gets written to
+    // the question is how do I attach a listener to this? would we send it to a coroutine within the
+    // messenger class (which has not been pushed yet and is not on this branch)?
 
     private fun writeHeartRateData(heartRateBpm: List<Bpm>) {
 
