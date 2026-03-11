@@ -37,9 +37,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -127,12 +131,11 @@ class HealthServicesRepository(context: Context) {
 
         CoroutineScope(Dispatchers.IO).launch {
 
-            val todayFile = File(directory, "${LocalDate.now()}.txt")
+            val todayFile = File(directory, "${LocalDate.now()}.bin")
 
             try {
 
                 if (!todayFile.exists()) {
-                    deleteFilesOlderThanThirtyDays(directory)
 
                     if (isFileOneYearOld(dailyBPMAverages)) {
                         dailyBPMAverages.delete()
@@ -142,7 +145,6 @@ class HealthServicesRepository(context: Context) {
 
                     if (lastDay != null) {
                         val dailyAverage = getDailyBPMAverage(lastDay)
-                        println(dailyAverage)
 
                         if (dailyAverage != null) {
                             DataOutputStream(BufferedOutputStream(FileOutputStream(dailyBPMAverages, true)))
@@ -150,18 +152,23 @@ class HealthServicesRepository(context: Context) {
                                     it.writeDouble(dailyAverage)
                                 }
                         }
+
+                        // The previous day's file is deleted when a new day's file is created.
+                        lastDay.delete()
                     }
+
                 }
-                //Added the condition of bpm having the canRecord value as true
-                val textToAppend = buildString {
+
+                // Each BPM object's value, timestamp, and isAccurate boolean are written to a binary file.
+                DataOutputStream(BufferedOutputStream(FileOutputStream(todayFile, true))).use { output ->
                     heartRateBpm.forEach { bpm ->
-                        if (bpm.value != null && bpm.canRecord) {
-                            append("${bpm.value} ${bpm.timestamp}\n")
+                        if (bpm.value != null) {
+                            output.writeDouble(bpm.value)
+                            output.writeLong(bpm.timestamp.toEpochMilli())
+                            output.writeBoolean(bpm.isAccurate)
                         }
                     }
                 }
-
-                todayFile.appendText(textToAppend)
 
             } catch (e: Exception) {
                 Log.e(TAG, "File write error", e)
@@ -169,18 +176,30 @@ class HealthServicesRepository(context: Context) {
         }
     }
 
-    fun getDailyBPMAverage(dailyBPMData: File = File(directory, "${LocalDate.now()}.txt")): Double? {
+    fun getDailyBPMAverage(dailyBPMData: File = File(directory, "${LocalDate.now()}.bin")): Double? {
         var bpmSum = 0.0
         var sampleCount = 0
 
         try {
-            dailyBPMData.forEachLine { line ->
-                val bpm = line.trim().substringBefore(" ").toDouble()
-                bpmSum += bpm
-                sampleCount++
+            // The dailyBPMData files are read to calculate the average heart rate.
+            DataInputStream(BufferedInputStream(FileInputStream(dailyBPMData))).use { input ->
+                while (true) {
+                    val value = input.readDouble()
+                    val timestamp = input.readLong()
+                    val isAccurate = input.readBoolean()
+
+                    // Only accurate data is used to calculate the average.
+                    if (isAccurate) {
+                        bpmSum += value
+                        sampleCount++
+                    }
+
+                }
             }
+        } catch (e: EOFException) {
+
         } catch (e: Exception) {
-            Log.e(TAG, "file reading error", e)
+            Log.e(TAG, "File read error", e)
             return null
         }
 
@@ -188,28 +207,6 @@ class HealthServicesRepository(context: Context) {
             return null
         }
         return bpmSum / sampleCount
-    }
-
-    private fun deleteFilesOlderThanThirtyDays(directory: File) {
-        val cutoffDate = LocalDate.now().minusDays(30)
-
-        directory.listFiles()?.forEach { file ->
-            val nameWithoutExtension = file.nameWithoutExtension
-            val dateRegex = Regex("\\d{4}-\\d{2}-\\d{2}")
-
-            try {
-                if (nameWithoutExtension.matches(dateRegex)) {
-                    val fileDate = LocalDate.parse(nameWithoutExtension)
-
-                    if (fileDate.isBefore(cutoffDate)) {
-                        file.delete()
-                    }
-                }
-
-            } catch (e: Exception) {
-
-            }
-        }
     }
 
     private fun isFileOneYearOld(file: File): Boolean {
