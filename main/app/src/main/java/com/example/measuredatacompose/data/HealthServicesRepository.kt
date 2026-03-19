@@ -30,10 +30,16 @@ import com.example.measuredatacompose.TAG
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -48,6 +54,17 @@ class HealthServicesRepository(context: Context) {
     private val measureClient = healthServicesClient.measureClient
 
     private val directory = context.filesDir
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val _alerts = MutableSharedFlow<String>(extraBufferCapacity = 10)
+    /**
+     * A [SharedFlow] that emits alerts when heart rate exceeds the threshold.
+     */
+    val alerts: SharedFlow<String> = _alerts.asSharedFlow()
+
+    // Alert queue for handling cases where there is no connection
+    // This could be persisted out of short term memory if needed, but for now well keep it in memory?
+    private val alertQueue = mutableListOf<String>()
 
     val dailyAverageBPM: Double?
         get() {
@@ -57,13 +74,16 @@ class HealthServicesRepository(context: Context) {
             val dailyBPMData = File(directory, "${LocalDate.now()}.txt")
 
             try {
-                dailyBPMData.forEachLine { line ->
-                    val bpm = line.trim().substringBefore(" ").toDouble()
-                    bpmSum += bpm
-                    sampleCount++
+                // add check to
+                if (dailyBPMData.exists()) {
+                    dailyBPMData.forEachLine { line ->
+                        val bpm = line.trim().substringBefore(" ").toDouble()
+                        bpmSum += bpm
+                        sampleCount++
+                    }
                 }
             } catch (e: Exception) {
-
+                Log.e(TAG, "Error reading daily BPM data", e)
             }
 
             if (sampleCount < 20) {
@@ -78,22 +98,13 @@ class HealthServicesRepository(context: Context) {
     }
 
     /**
-     * Returns a cold flow of [MeasureMessage] containing heart rate data.
+     * Returns a hot flow of [MeasureMessage] containing heart rate data.
      *
-     * When the flow is collected, it registers a `MeasureCallback` to receive heart rate
-     * data from Health Services. The callback is unregistered when the consuming coroutine is
-     * cancelled.
-     *
-     * The flow emits [MeasureMessage.MeasureData] containing a list of [Bpm] objects, or
-     * [MeasureMessage.MeasureAvailability] when the availability of the heart rate sensor
-     * changes.
-     *
-     * [callbackFlow] is used to bridge the callback-based API of Health Services with Kotlin
-     * Flows.
-     *
-     * @return a [Flow] of [MeasureMessage]
+     * The underlying cold flow registers a `MeasureCallback` to receive heart rate
+     * data from Health Services. `shareIn` is used to make it a hot flow shared by multiple
+     * collectors.
      */
-    fun heartRateMeasureFlow(): Flow<MeasureMessage> = callbackFlow {
+    val heartRateMeasureFlow: SharedFlow<MeasureMessage> = callbackFlow {
         var currentAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
 
         val callback = object : MeasureCallback {
@@ -101,7 +112,6 @@ class HealthServicesRepository(context: Context) {
                 dataType: DeltaDataType<*, *>,
                 availability: Availability,
             ) {
-                // only send back DataTypeAvailability (not LocationAvailability)
                 if (availability is DataTypeAvailability) {
                     currentAvailability = availability
                     trySendBlocking(MeasureMessage.MeasureAvailability(currentAvailability))
@@ -121,8 +131,16 @@ class HealthServicesRepository(context: Context) {
                 if (bpmEvents.isNotEmpty()) {
                     writeHeartRateData(bpmEvents)
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
-                    // in here is where we will add the alert conditional. maybe it makes sense to
-                    // maybe a channel?
+                    
+                    val latestBpm = bpmEvents.last().value
+                    val average = dailyAverageBPM
+                    // placeholder for team agreed upon threshold logic
+                    if (latestBpm != null && average != null && latestBpm > average + 20) {
+                        val alertMsg = "High HR Alert: $latestBpm (Avg: ${average.toInt()})"
+                        repositoryScope.launch {
+                            _alerts.emit(alertMsg)
+                        }
+                    }
                 }
             }
         }
@@ -137,24 +155,36 @@ class HealthServicesRepository(context: Context) {
                     .await()
             }
         }
+    }.shareIn(
+        scope = repositoryScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        replay = 1
+    )
+
+    /**
+     * Adds an alert to the queue. This can be used when there's no connection
+     * to ensure alerts are eventually processed
+     */
+    fun queueAlert(alert: String) {
+        alertQueue.add(alert)
     }
 
-    // then here we will have the channel or queue object in the class that gets written to
-    // the question is how do I attach a listener to this? would we send it to a coroutine within the
-    // messenger class (which has not been pushed yet and is not on this branch)?
+    /**
+     * Returns and clears the current alert queue
+     */
+    fun flushAlertQueue(): List<String> {
+        val pending = alertQueue.toList()
+        alertQueue.clear()
+        return pending
+    }
 
     private fun writeHeartRateData(heartRateBpm: List<Bpm>) {
-
-        CoroutineScope(Dispatchers.IO).launch {
-
+        repositoryScope.launch(Dispatchers.IO) {
             val todayFile = File(directory, "${LocalDate.now()}.txt")
-
             try {
-
                 if (!todayFile.exists()) {
                     deleteFilesOlderThanThirtyDays(directory)
                 }
-
                 val textToAppend = buildString {
                     heartRateBpm.forEach { bpm ->
                         if (bpm.value != null) {
@@ -162,9 +192,7 @@ class HealthServicesRepository(context: Context) {
                         }
                     }
                 }
-
                 todayFile.appendText(textToAppend)
-
             } catch (e: Exception) {
                 Log.e(TAG, "File write error", e)
             }
@@ -173,22 +201,18 @@ class HealthServicesRepository(context: Context) {
 
     private fun deleteFilesOlderThanThirtyDays(directory: File) {
         val cutoffDate = LocalDate.now().minusDays(30)
-
         directory.listFiles()?.forEach { file ->
             val nameWithoutExtension = file.nameWithoutExtension
-
             try {
                 val fileDate = LocalDate.parse(nameWithoutExtension)
-
                 if (fileDate.isBefore(cutoffDate)) {
                     file.delete()
                 }
             } catch (e: Exception) {
-
+                // Ignore non-date files
             }
         }
     }
-
 }
 
 sealed class MeasureMessage {

@@ -52,7 +52,7 @@ class MeasureDataViewModel(
         viewModelScope.launch {
             enabled.collect {
                 if (it) {
-                    healthServicesRepository.heartRateMeasureFlow()
+                    healthServicesRepository.heartRateMeasureFlow
                         .takeWhile { enabled.value }
                         .collect { measureMessage ->
                             when (measureMessage) {
