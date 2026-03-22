@@ -15,11 +15,13 @@
  */
 package com.example.measuredatacompose.data
 
+import android.Manifest
 import android.content.Context
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
+import androidx.annotation.RequiresPermission
 import androidx.concurrent.futures.await
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.MeasureCallback
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -120,6 +123,10 @@ class HealthServicesRepository(context: Context) {
                 }
             }
 
+            /**
+             * This function gets called by health services via the callback object when a new data point is available.
+             * it creates the BPM object, then sends it to the flow.
+             */
             override fun onDataReceived(data: DataPointContainer) {
                 val bootTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
                 val bpmEvents = data.getData(DataType.HEART_RATE_BPM).map {
@@ -130,20 +137,9 @@ class HealthServicesRepository(context: Context) {
                         isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE
                     )
                 }
+                // TODO add step tracking data?
                 if (bpmEvents.isNotEmpty()) {
-                    writeHeartRateData(bpmEvents)
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
-                    
-                    val latestBpm = bpmEvents.last().value
-                    val average = dailyAverageBPM
-                    
-                    if (isHighHeartRate(latestBpm, average)) {
-                        val alertMsg = "High HR Alert: $latestBpm (Avg: ${average?.toInt()})"
-                        triggerAlertHaptics()
-                        repositoryScope.launch {
-                            _alerts.emit(alertMsg)
-                        }
-                    }
                 }
             }
         }
@@ -158,16 +154,52 @@ class HealthServicesRepository(context: Context) {
                     .await()
             }
         }
-    }.shareIn(
-        scope = repositoryScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        replay = 1
-    )
+    }
+        // using onEach seperates concerns and allows the flow to just
+        // manage producing data. The onEach block fires once per sensor ouput
+        .onEach @androidx.annotation.RequiresPermission(android.Manifest.permission.VIBRATE) { message ->
+            if (message is MeasureMessage.MeasureData) {
+                // save the data
+                writeHeartRateData(message.data)
 
-    private fun isHighHeartRate(latestBpm: Double?, averageBpm: Double?): Boolean {
-        return latestBpm != null && averageBpm != null && latestBpm > averageBpm + 20
+                // check for alert
+                val latestBpm = message.data.lastOrNull()?.value
+                val average = dailyAverageBPM
+                if (isHeartRateInAlertRange(latestBpm, average)) {
+                    safetyAlert(latestBpm!!, average!!)
+                }
+            }
+        }
+        .shareIn(
+            scope = repositoryScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            replay = 1
+        )
+
+    /**
+     * Checks the alert threshold to see if it needs to send an alert out.
+     * If so, it will trigger the haptic feedback and place the alert in the alert queue
+     * for Front-end to process & for messaging class to process
+     * @param latestBpm The latest heart rate reading
+     * @param averageBpm The average heart rate reading
+     */
+    @RequiresPermission(Manifest.permission.VIBRATE)
+    private fun safetyAlert(latestBpm: Double, averageBpm: Double) {
+        val alertType = if (latestBpm > averageBpm + 20) "High" else "Low"
+        val alertMsg = "$alertType HR Alert: $latestBpm (Avg: ${averageBpm.toInt()})"
+        triggerAlertHaptics()
+        queueAlert(alertMsg)
+        repositoryScope.launch {
+            _alerts.emit(alertMsg)
+        }
     }
 
+    private fun isHeartRateInAlertRange(latestBpm: Double?, averageBpm: Double?): Boolean {
+        return latestBpm != null && averageBpm != null &&
+            (latestBpm > averageBpm + 20 || latestBpm < averageBpm - 20)
+    }
+
+    @RequiresPermission(Manifest.permission.VIBRATE)
     private fun triggerAlertHaptics() {
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
     }
@@ -189,6 +221,9 @@ class HealthServicesRepository(context: Context) {
         return pending
     }
 
+    /**
+     * This function writes heart rate data to the filesystem
+     */
     private fun writeHeartRateData(heartRateBpm: List<Bpm>) {
         repositoryScope.launch(Dispatchers.IO) {
             val todayFile = File(directory, "${LocalDate.now()}.txt")
