@@ -17,6 +17,8 @@ package com.example.measuredatacompose.data
 
 import android.content.Context
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.Log
 import androidx.concurrent.futures.await
 import androidx.health.services.client.HealthServices
@@ -52,6 +54,7 @@ import java.time.LocalDate
 class HealthServicesRepository(context: Context) {
     private val healthServicesClient = HealthServices.getClient(context)
     private val measureClient = healthServicesClient.measureClient
+    private val vibrator = context.getSystemService(Vibrator::class.java)
 
     private val directory = context.filesDir
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -74,7 +77,6 @@ class HealthServicesRepository(context: Context) {
             val dailyBPMData = File(directory, "${LocalDate.now()}.txt")
 
             try {
-                // add check to
                 if (dailyBPMData.exists()) {
                     dailyBPMData.forEachLine { line ->
                         val bpm = line.trim().substringBefore(" ").toDouble()
@@ -134,9 +136,10 @@ class HealthServicesRepository(context: Context) {
                     
                     val latestBpm = bpmEvents.last().value
                     val average = dailyAverageBPM
-                    // placeholder for team agreed upon threshold logic
-                    if (latestBpm != null && average != null && latestBpm > average + 20) {
-                        val alertMsg = "High HR Alert: $latestBpm (Avg: ${average.toInt()})"
+                    
+                    if (isHighHeartRate(latestBpm, average)) {
+                        val alertMsg = "High HR Alert: $latestBpm (Avg: ${average?.toInt()})"
+                        triggerAlertHaptics()
                         repositoryScope.launch {
                             _alerts.emit(alertMsg)
                         }
@@ -160,6 +163,14 @@ class HealthServicesRepository(context: Context) {
         started = SharingStarted.WhileSubscribed(5000),
         replay = 1
     )
+
+    private fun isHighHeartRate(latestBpm: Double?, averageBpm: Double?): Boolean {
+        return latestBpm != null && averageBpm != null && latestBpm > averageBpm + 20
+    }
+
+    private fun triggerAlertHaptics() {
+        vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
 
     /**
      * Adds an alert to the queue. This can be used when there's no connection
