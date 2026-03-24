@@ -22,6 +22,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
 import androidx.annotation.RequiresPermission
+import androidx.annotation.VisibleForTesting
 import androidx.concurrent.futures.await
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.MeasureCallback
@@ -62,7 +63,8 @@ class HealthServicesRepository(context: Context) {
     private val directory = context.filesDir
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val _alerts = MutableSharedFlow<String>(extraBufferCapacity = 10)
+    // Using replay = 1 ensures the latest alert is preserved even if there's no active collector at the moment of emission.
+    private val _alerts = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 10)
     /**
      * A [SharedFlow] that emits alerts when heart rate exceeds the threshold.
      */
@@ -183,24 +185,25 @@ class HealthServicesRepository(context: Context) {
      * @param latestBpm The latest heart rate reading
      * @param averageBpm The average heart rate reading
      */
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     @RequiresPermission(Manifest.permission.VIBRATE)
-    private fun safetyAlert(latestBpm: Double, averageBpm: Double) {
+    internal fun safetyAlert(latestBpm: Double, averageBpm: Double) {
         val alertType = if (latestBpm > averageBpm + 20) "High" else "Low"
         val alertMsg = "$alertType HR Alert: $latestBpm (Avg: ${averageBpm.toInt()})"
         triggerAlertHaptics()
         queueAlert(alertMsg)
-        repositoryScope.launch {
-            _alerts.emit(alertMsg)
-        }
+        _alerts.tryEmit(alertMsg)
     }
 
-    private fun isHeartRateInAlertRange(latestBpm: Double?, averageBpm: Double?): Boolean {
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    internal fun isHeartRateInAlertRange(latestBpm: Double?, averageBpm: Double?): Boolean {
         return latestBpm != null && averageBpm != null &&
             (latestBpm > averageBpm + 20 || latestBpm < averageBpm - 20)
     }
 
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     @RequiresPermission(Manifest.permission.VIBRATE)
-    private fun triggerAlertHaptics() {
+    internal fun triggerAlertHaptics() {
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
@@ -224,7 +227,8 @@ class HealthServicesRepository(context: Context) {
     /**
      * This function writes heart rate data to the filesystem
      */
-    private fun writeHeartRateData(heartRateBpm: List<Bpm>) {
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    internal fun writeHeartRateData(heartRateBpm: List<Bpm>) {
         repositoryScope.launch(Dispatchers.IO) {
             val todayFile = File(directory, "${LocalDate.now()}.txt")
             try {
