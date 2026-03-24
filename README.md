@@ -49,6 +49,15 @@ git branch -M main
 git push -uf origin main
 ```
 
+#### Unit Testing
+ The business logic for safety alerts and heart rate analysis is verified using JUnit and MockK for vibration and flow mocking.
+​
+ - **Location**: `app/src/test/java/com/example/measuredatacompose/data/HealthServicesRepositoryTest.kt`
+ - **How to Run**: Right-click the `HealthServicesRepositoryTest` file in the project view and select **Run 'HealthServicesRepositoryTest'**.
+ - **Coverage**: 
+    - heart rate range calculations
+    - haptic feedback triggers
+
 ## Authors 
 
 * Gabe Ovalle: ovalleg@msoe.edu
