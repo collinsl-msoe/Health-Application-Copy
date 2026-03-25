@@ -41,9 +41,9 @@ import com.google.accompanist.permissions.isGranted
 fun MeasureDataScreen(
     hr: Double,
     availability: DataTypeAvailability,
-    enabled: Boolean,
-    onButtonClick: () -> Unit,
-    permissionState: PermissionState,
+//    enabled: Boolean,
+//    onButtonClick: () -> Unit,
+//    permissionState: PermissionState,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -54,27 +54,27 @@ fun MeasureDataScreen(
             hr = hr,
             availability = availability,
         )
-        Button(
-            modifier = Modifier.fillMaxWidth(0.5f),
-            onClick = {
-                if (permissionState.status.isGranted) {
-                    onButtonClick()
-                } else {
-                    permissionState.launchPermissionRequest()
-                }
-            },
-        ) {
-            val buttonTextId = if (enabled) {
-                R.string.stop
-            } else {
-                R.string.start
-            }
-            Text(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(buttonTextId),
-                textAlign = TextAlign.Center,
-            )
-        }
+        //Button(
+        //    modifier = Modifier.fillMaxWidth(0.5f),
+        //    onClick = {
+        //        if (permissionState.status.isGranted) {
+        //            onButtonClick()
+        //        } else {
+        //            permissionState.launchPermissionRequest()
+        //        }
+        //    },
+        //) {
+        //    val buttonTextId = if (enabled) {
+        //        R.string.stop
+        //    } else {
+        //        R.string.start
+        //    }
+        //    Text(
+        //        modifier = Modifier.fillMaxWidth(),
+        //        text = stringResource(buttonTextId),
+        //        textAlign = TextAlign.Center,
+        //    )
+        //}
     }
 }
 
@@ -86,18 +86,18 @@ fun MeasureDataScreen(
 )
 @Composable
 fun MeasureDataScreenPreview() {
-    val permissionState = object : PermissionState {
-        override val permission = "android.permission.ACTIVITY_RECOGNITION"
-        override val status: PermissionStatus = PermissionStatus.Granted
-        override fun launchPermissionRequest() {}
-    }
+    //val permissionState = object : PermissionState {
+    //    override val permission = "android.permission.ACTIVITY_RECOGNITION"
+    //    override val status: PermissionStatus = PermissionStatus.Granted
+    //    override fun launchPermissionRequest() {}
+    //}
     MeasureDataTheme {
         MeasureDataScreen(
             hr = 65.0,
             availability = DataTypeAvailability.AVAILABLE,
-            enabled = false,
-            onButtonClick = {},
-            permissionState = permissionState,
+            //enabled = true,
+            //onButtonClick = {},
+            //permissionState = permissionState,
         )
     }
 }

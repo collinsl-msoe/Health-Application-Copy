@@ -13,10 +13,12 @@ import java.time.Instant
  * @param timestamp The time at which the measurement was taken.
  * @param availability The availability of the sensor at the time of the measurement.
  * @param isAccurate Whether the sensor is capable of providing a more accurate measurement.
+ * @param canRecord Whether the system should record this value or not.
  */
 data class Bpm(
     val value: Double?,
     val timestamp: Instant,
     val availability: DataTypeAvailability,
-    val isAccurate: Boolean
+    val isAccurate: Boolean,
+    val canRecord: Boolean
 )
