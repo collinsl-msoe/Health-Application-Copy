@@ -15,14 +15,17 @@
  */
 package com.example.measuredatacompose.presentation
 
+import android.os.CountDownTimer
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.measuredatacompose.data.Bpm
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.MeasureMessage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
@@ -30,13 +33,29 @@ import kotlinx.coroutines.launch
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
 ) : ViewModel() {
-    val enabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    val enabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
 
     val hr: MutableState<Double> = mutableStateOf(0.0)
     val availability: MutableState<DataTypeAvailability> =
         mutableStateOf(DataTypeAvailability.UNKNOWN)
-
     val uiState: MutableState<UiState> = mutableStateOf(UiState.Startup)
+    /** Can record is a companion class that is being used to circumvent an inability to add additional
+     *   data to the CallBack object. A more refined technique may be desired in the future, as this only
+     *  works as long as the data is being recorded at the same time as it is being scanned.
+     **/
+    class CanRecord {
+        companion object {
+            private var canRecord: Boolean = false
+
+            fun get(): Boolean {
+                return canRecord
+            }
+            fun set(value: Boolean) {
+                canRecord = value
+            }
+        }
+    }
+    var availableTime = 0
 
     init {
         viewModelScope.launch {
@@ -45,6 +64,23 @@ class MeasureDataViewModel(
                 UiState.Supported
             } else {
                 UiState.NotSupported
+            }
+        }
+        /** This section checks if the pulse is available, and counts until 10 seconds of availability
+         *  has passed before sending a go ahead to record the data
+         */
+        viewModelScope.launch {
+            while(true) {
+                if (availability.value == DataTypeAvailability.AVAILABLE) {
+                    availableTime++
+                    if (availableTime >= 10) {
+                        CanRecord.set(true)
+                    }
+                } else {
+                    availableTime = 0
+                    CanRecord.set(false)
+                }
+                delay(1000)
             }
         }
 
@@ -56,7 +92,10 @@ class MeasureDataViewModel(
                         .collect { measureMessage ->
                             when (measureMessage) {
                                 is MeasureMessage.MeasureData -> {
-                                    hr.value = measureMessage.data.last().value
+                                    measureMessage.data.lastOrNull()?.let { bpm ->
+                                        hr.value = bpm.value!!
+                                        availability.value = bpm.availability
+                                    }
                                 }
                                 is MeasureMessage.MeasureAvailability -> {
                                     availability.value = measureMessage.availability
@@ -68,12 +107,12 @@ class MeasureDataViewModel(
         }
     }
 
-    fun toggleEnabled() {
-        enabled.value = !enabled.value
-        if (!enabled.value) {
-            availability.value = DataTypeAvailability.UNKNOWN
-        }
-    }
+    //fun toggleEnabled() {
+    //    enabled.value = !enabled.value
+    //    if (!enabled.value) {
+    //        availability.value = DataTypeAvailability.UNKNOWN
+    //    }
+    //}
 }
 
 class MeasureDataViewModelFactory(
