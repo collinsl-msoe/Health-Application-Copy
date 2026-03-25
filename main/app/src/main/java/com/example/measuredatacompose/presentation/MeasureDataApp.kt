@@ -17,18 +17,15 @@ package com.example.measuredatacompose.presentation
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.wear.compose.foundation.pager.VerticalPager
+import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.AppScaffold
-import com.example.measuredatacompose.PERMISSION
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.theme.MeasureDataTheme
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.rememberPermissionState
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -48,6 +45,9 @@ fun MeasureDataApp(
             val hr by viewModel.hr
             val availability by viewModel.availability
             val uiState by viewModel.uiState
+            val pagerState = rememberPagerState(pageCount = { 2 })
+
+
 
             if (uiState == UiState.Supported) {
                 //val permissionState = rememberPermissionState(
@@ -56,13 +56,22 @@ fun MeasureDataApp(
                 //        if (granted) viewModel.toggleEnabled()
                 //    },
                 //)
-                MeasureDataScreen(
-                    hr = hr,
-                    availability = availability,
-                    //enabled = enabled,
-                    //onButtonClick = { viewModel.toggleEnabled() },
-                    //permissionState = permissionState,
-                )
+                VerticalPager(state = pagerState,
+                    modifier = Modifier.fillMaxSize()
+                ) {page ->
+                    when(page) {
+                        0 -> MeasureDataScreen(
+                             hr = hr,
+                             availability = availability,
+                            //enabled = enabled,
+                            //onButtonClick = { viewModel.toggleEnabled() },
+                            //permissionState = permissionState,
+                        )
+                        1 -> HighImpactScreen(healthServicesRepository.bpmDataManager.totalDailyHIDuration.toString(),
+                            healthServicesRepository.bpmDataManager.burstHIDuration.toString())
+                    }
+                }
+
             } else if (uiState == UiState.NotSupported) {
                 NotSupportedScreen()
             }
