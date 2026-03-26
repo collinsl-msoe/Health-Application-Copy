@@ -26,7 +26,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.health.services.client.data.DataTypeAvailability
+import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.R
@@ -41,9 +43,11 @@ import com.google.accompanist.permissions.isGranted
 fun MeasureDataScreen(
     hr: Double,
     availability: DataTypeAvailability,
-//    enabled: Boolean,
-//    onButtonClick: () -> Unit,
-//    permissionState: PermissionState,
+    enabled: Boolean,
+    onButtonClick: () -> Unit,
+    permissionState: PermissionState,
+    alertMessage: String? = null,
+    onDismissAlert: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -54,27 +58,53 @@ fun MeasureDataScreen(
             hr = hr,
             availability = availability,
         )
-        //Button(
-        //    modifier = Modifier.fillMaxWidth(0.5f),
-        //    onClick = {
-        //        if (permissionState.status.isGranted) {
-        //            onButtonClick()
-        //        } else {
-        //            permissionState.launchPermissionRequest()
-        //        }
-        //    },
-        //) {
-        //    val buttonTextId = if (enabled) {
-        //        R.string.stop
-        //    } else {
-        //        R.string.start
-        //    }
-        //    Text(
-        //        modifier = Modifier.fillMaxWidth(),
-        //        text = stringResource(buttonTextId),
-        //        textAlign = TextAlign.Center,
-        //    )
-        //}
+//        Button(
+//            modifier = Modifier.fillMaxWidth(0.5f),
+//            onClick = {
+//                if (permissionState.status.isGranted) {
+//                    onButtonClick()
+//                } else {
+//                    permissionState.launchPermissionRequest()
+//                }
+//            },
+//        ) {
+//            val buttonTextId = if (enabled) {
+//                R.string.stop
+//            } else {
+//                R.string.start
+//            }
+//            Text(
+//                modifier = Modifier.fillMaxWidth(),
+//                text = stringResource(buttonTextId),
+//                textAlign = TextAlign.Center,
+//            )
+//        }
+    }
+
+    if (alertMessage != null) {
+        AlertDialog(
+            visible = true,
+            onDismissRequest = onDismissAlert,
+            title = {
+                Text(
+                    text = "Safety Alert",
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            confirmButton = {
+                Button(onClick = onDismissAlert) {
+                    Text("OK")
+                }
+            },
+            text = {
+                Text(
+                    text = alertMessage,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        )
     }
 }
 
@@ -86,18 +116,45 @@ fun MeasureDataScreen(
 )
 @Composable
 fun MeasureDataScreenPreview() {
-    //val permissionState = object : PermissionState {
-    //    override val permission = "android.permission.ACTIVITY_RECOGNITION"
-    //    override val status: PermissionStatus = PermissionStatus.Granted
-    //    override fun launchPermissionRequest() {}
-    //}
+    val permissionState = object : PermissionState {
+        override val permission = "android.permission.ACTIVITY_RECOGNITION"
+        override val status: PermissionStatus = PermissionStatus.Granted
+        override fun launchPermissionRequest() {}
+    }
     MeasureDataTheme {
         MeasureDataScreen(
             hr = 65.0,
             availability = DataTypeAvailability.AVAILABLE,
-            //enabled = true,
-            //onButtonClick = {},
-            //permissionState = permissionState,
+            enabled = false,
+            onButtonClick = {},
+            permissionState = permissionState,
+        )
+    }
+}
+
+@ExperimentalPermissionsApi
+@Preview(
+    device = WearDevices.SMALL_ROUND,
+    showBackground = false,
+    showSystemUi = true,
+)
+@Composable
+fun MeasureDataScreenAlertPreview() {
+    val permissionState = object : PermissionState {
+        override val permission = "android.permission.ACTIVITY_RECOGNITION"
+        override val status: PermissionStatus = PermissionStatus.Granted
+        override fun launchPermissionRequest() {}
+    }
+    // TODO unmock
+    MeasureDataTheme {
+        MeasureDataScreen(
+            hr = 105.0,
+            availability = DataTypeAvailability.AVAILABLE,
+            enabled = true,
+            onButtonClick = {},
+            permissionState = permissionState,
+            alertMessage = "High HR Alert: 105.0 (Avg: 80)",
+            onDismissAlert = {}
         )
     }
 }

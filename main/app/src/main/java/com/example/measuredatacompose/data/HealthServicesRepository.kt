@@ -17,6 +17,8 @@ package com.example.measuredatacompose.data
 
 import android.content.Context
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.Log
 import androidx.concurrent.futures.await
 import androidx.health.services.client.HealthServices
@@ -28,22 +30,40 @@ import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
 import com.example.measuredatacompose.presentation.MeasureDataViewModel
+import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
  * those APIs to enable use in coroutines.
  */
-class HealthServicesRepository(context: Context) {
+class HealthServicesRepository(private val context: Context) {
     private val healthServicesClient = HealthServices.getClient(context)
     private val measureClient = healthServicesClient.measureClient
 
     val bpmDataManager = BpmDataManager(context.filesDir)
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val _alerts = MutableSharedFlow<String>(replay = 1)
+    val alerts: SharedFlow<String> = _alerts.asSharedFlow()
+
+    private val alertQueue = ConcurrentLinkedQueue<String>()
 
     init {
         bpmDataManager.reloadHighImpactInfo()
@@ -54,38 +74,20 @@ class HealthServicesRepository(context: Context) {
         return (DataType.HEART_RATE_BPM in capabilities.supportedDataTypesMeasure)
     }
 
-    /**
-     * Returns a cold flow of [MeasureMessage] containing heart rate data.
-     *
-     * When the flow is collected, it registers a `MeasureCallback` to receive heart rate
-     * data from Health Services. The callback is unregistered when the consuming coroutine is
-     * cancelled.
-     *
-     * The flow emits [MeasureMessage.MeasureData] containing a list of [Bpm] objects, or
-     * [MeasureMessage.MeasureAvailability] when the availability of the heart rate sensor
-     * changes.
-     *
-     * [callbackFlow] is used to bridge the callback-based API of Health Services with Kotlin
-     * Flows.
-     *
-     * @return a [Flow] of [MeasureMessage]
-     */
-    fun heartRateMeasureFlow(): Flow<MeasureMessage> = callbackFlow {
+    private val _heartRateMeasureFlow = callbackFlow {
         var currentAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
-
 
         val callback = object : MeasureCallback {
             override fun onAvailabilityChanged(
                 dataType: DeltaDataType<*, *>,
                 availability: Availability,
             ) {
-                // only send back DataTypeAvailability (not LocationAvailability)
                 if (availability is DataTypeAvailability) {
                     currentAvailability = availability
                     trySendBlocking(MeasureMessage.MeasureAvailability(currentAvailability))
                 }
             }
-            //Added a canRecord variable to Bpm that is required in the writeHeartRateData function
+
             override fun onDataReceived(data: DataPointContainer) {
                 val bootTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
                 val bpmEvents = data.getData(DataType.HEART_RATE_BPM).map {
@@ -99,9 +101,6 @@ class HealthServicesRepository(context: Context) {
                 }
                 if (bpmEvents.isNotEmpty()) {
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
-                    bpmDataManager.writeHeartRateData(bpmEvents)
-                    bpmDataManager.trackHighImpactActivity(bpmEvents)
-                    bpmDataManager.saveHighImpactInfo()
                 }
             }
         }
@@ -117,7 +116,73 @@ class HealthServicesRepository(context: Context) {
             }
         }
     }
+        .onEach { message ->
+            if (message is MeasureMessage.MeasureData) {
+                val bpmEvents = message.data
+                
+                // Disk I/O handled by BpmDataManager
+                bpmDataManager.writeHeartRateData(bpmEvents)
+                bpmDataManager.trackHighImpactActivity(bpmEvents)
+                bpmDataManager.saveHighImpactInfo()
 
+                // Alert Logic
+                val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
+                val averageBpm = bpmDataManager.getDailyBPMAverage()
+                
+                if (latestBpm != null && averageBpm != null) {
+                    if (isHeartRateInAlertRange(latestBpm, averageBpm)) {
+                        safetyAlert(latestBpm, averageBpm)
+                    }
+                }
+
+                // High Impact Activity Threshold Alert
+                if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
+                    sendAlert("High Impact Activity detected for over 30s!")
+                }
+            }
+        }
+        .shareIn(
+            scope = repositoryScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            replay = 1
+        )
+
+    /**
+     * Returns the hot flow of heart rate data.
+     */
+    fun heartRateMeasureFlow(): Flow<MeasureMessage> = _heartRateMeasureFlow
+
+    fun isHeartRateInAlertRange(latest: Double, average: Double): Boolean {
+        val diff = Math.abs(latest - average)
+        return diff >= 20.0
+    }
+
+    fun safetyAlert(latest: Double, average: Double) {
+        val type = if (latest > average) "High" else "Low"
+        val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
+        sendAlert(message)
+        triggerHaptics()
+    }
+
+    private fun sendAlert(message: String) {
+        alertQueue.add(message)
+        repositoryScope.launch {
+            _alerts.emit(message)
+        }
+    }
+
+    fun flushAlertQueue(): List<String> {
+        val items = mutableListOf<String>()
+        while (alertQueue.isNotEmpty()) {
+            alertQueue.poll()?.let { items.add(it) }
+        }
+        return items
+    }
+
+    private fun triggerHaptics() {
+        val vibrator = context.getSystemService(Vibrator::class.java)
+        vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
 }
 
 sealed class MeasureMessage {

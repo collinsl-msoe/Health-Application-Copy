@@ -15,7 +15,6 @@
  */
 package com.example.measuredatacompose.presentation
 
-import android.os.CountDownTimer
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.health.services.client.data.DataTypeAvailability
@@ -33,12 +32,16 @@ import kotlinx.coroutines.launch
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
 ) : ViewModel() {
-    val enabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
+    val enabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     val hr: MutableState<Double> = mutableStateOf(0.0)
     val availability: MutableState<DataTypeAvailability> =
         mutableStateOf(DataTypeAvailability.UNKNOWN)
+
     val uiState: MutableState<UiState> = mutableStateOf(UiState.Startup)
+
+    val alertMessage: MutableState<String?> = mutableStateOf(null)
+
     /** Can record is a companion class that is being used to circumvent an inability to add additional
      *   data to the CallBack object. A more refined technique may be desired in the future, as this only
      *  works as long as the data is being recorded at the same time as it is being scanned.
@@ -66,6 +69,7 @@ class MeasureDataViewModel(
                 UiState.NotSupported
             }
         }
+
         /** This section checks if the pulse is available, and counts until 10 seconds of availability
          *  has passed before sending a go ahead to record the data
          */
@@ -87,7 +91,7 @@ class MeasureDataViewModel(
         viewModelScope.launch {
             enabled.collect {
                 if (it) {
-                    healthServicesRepository.heartRateMeasureFlow
+                    healthServicesRepository.heartRateMeasureFlow()
                         .takeWhile { enabled.value }
                         .collect { measureMessage ->
                             when (measureMessage) {
@@ -105,14 +109,24 @@ class MeasureDataViewModel(
                 }
             }
         }
+
+        viewModelScope.launch {
+            healthServicesRepository.alerts.collect { message ->
+                alertMessage.value = message
+            }
+        }
     }
 
-    //fun toggleEnabled() {
-    //    enabled.value = !enabled.value
-    //    if (!enabled.value) {
-    //        availability.value = DataTypeAvailability.UNKNOWN
-    //    }
-    //}
+    fun toggleEnabled() {
+        enabled.value = !enabled.value
+        if (!enabled.value) {
+            availability.value = DataTypeAvailability.UNKNOWN
+        }
+    }
+
+    fun dismissAlert() {
+        alertMessage.value = null
+    }
 }
 
 class MeasureDataViewModelFactory(
