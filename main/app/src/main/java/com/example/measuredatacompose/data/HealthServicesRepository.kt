@@ -40,9 +40,12 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
@@ -65,8 +68,15 @@ class HealthServicesRepository(private val context: Context) {
 
     private val alertQueue = ConcurrentLinkedQueue<String>()
 
+    private val _highImpactState = MutableStateFlow(HighImpactState())
+    val highImpactState: StateFlow<HighImpactState> = _highImpactState.asStateFlow()
+
     init {
         bpmDataManager.reloadHighImpactInfo()
+        _highImpactState.value = HighImpactState(
+            totalDailyDuration = bpmDataManager.totalDailyHIDuration,
+            burstDuration = bpmDataManager.burstHIDuration
+        )
     }
 
     suspend fun hasHeartRateCapability(): Boolean {
@@ -124,6 +134,11 @@ class HealthServicesRepository(private val context: Context) {
                 bpmDataManager.writeHeartRateData(bpmEvents)
                 bpmDataManager.trackHighImpactActivity(bpmEvents)
                 bpmDataManager.saveHighImpactInfo()
+
+                _highImpactState.value = HighImpactState(
+                    totalDailyDuration = bpmDataManager.totalDailyHIDuration,
+                    burstDuration = bpmDataManager.burstHIDuration
+                )
 
                 // Alert Logic
                 val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
@@ -184,6 +199,11 @@ class HealthServicesRepository(private val context: Context) {
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 }
+
+data class HighImpactState(
+    val totalDailyDuration: Duration = Duration.ZERO,
+    val burstDuration: Duration = Duration.ZERO
+)
 
 sealed class MeasureMessage {
     class MeasureAvailability(val availability: DataTypeAvailability) : MeasureMessage()

@@ -16,16 +16,18 @@
 package com.example.measuredatacompose.presentation
 
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.measuredatacompose.data.Bpm
 import com.example.measuredatacompose.data.HealthServicesRepository
+import com.example.measuredatacompose.data.HighImpactState
 import com.example.measuredatacompose.data.MeasureMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
@@ -34,13 +36,15 @@ class MeasureDataViewModel(
 ) : ViewModel() {
     val enabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
-    val hr: MutableState<Double> = mutableStateOf(0.0)
+    val hr = mutableDoubleStateOf(0.0)
     val availability: MutableState<DataTypeAvailability> =
         mutableStateOf(DataTypeAvailability.UNKNOWN)
 
     val uiState: MutableState<UiState> = mutableStateOf(UiState.Startup)
 
     val alertMessage: MutableState<String?> = mutableStateOf(null)
+
+    val highImpactState: StateFlow<HighImpactState> = healthServicesRepository.highImpactState
 
     /** Can record is a companion class that is being used to circumvent an inability to add additional
      *   data to the CallBack object. A more refined technique may be desired in the future, as this only
@@ -97,7 +101,7 @@ class MeasureDataViewModel(
                             when (measureMessage) {
                                 is MeasureMessage.MeasureData -> {
                                     measureMessage.data.lastOrNull()?.let { bpm ->
-                                        hr.value = bpm.value!!
+                                        hr.doubleValue = bpm.value!!
                                         availability.value = bpm.availability
                                     }
                                 }
@@ -144,7 +148,7 @@ class MeasureDataViewModelFactory(
 }
 
 sealed class UiState {
-    object Startup : UiState()
-    object NotSupported : UiState()
-    object Supported : UiState()
+    data object Startup : UiState()
+    data object NotSupported : UiState()
+    data object Supported : UiState()
 }

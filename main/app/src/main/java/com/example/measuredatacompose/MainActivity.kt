@@ -9,10 +9,8 @@ package com.example.measuredatacompose
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import com.example.measuredatacompose.presentation.NotSupportedScreen
-import com.example.measuredatacompose.presentation.Screen1
+import com.example.measuredatacompose.data.HealthServicesRepository
+import com.example.measuredatacompose.presentation.MeasureDataApp
 
 /**
  * Sets up the content view & initializes the navigation system for the app.
@@ -23,26 +21,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setContent {
-            //MeasureDataApp(healthServicesRepository = healthServicesRepository)
-            ScreenTest()
-        }
-    }
+        val healthServicesRepository = (application as MainApplication).healthServicesRepository
 
-    /**
-     * An example composable function that shows how the Navigator class manages screen navigation.
-     * It initializes a Navigator w/2 screens & displays the current screen w/overlay buttons for navigation.
-     */
-    @Composable
-    fun ScreenTest() {
-        val navigator = remember {
-            Navigator(
-                arrayOf(
-                    Screen { Screen1() },
-                    Screen { NotSupportedScreen() }
-                )
-            )
+        setContent {
+            MeasureDataApp(healthServicesRepository = healthServicesRepository)
         }
-        navigator.CurrentScreenWithOverlayButtons()
     }
 }
