@@ -16,6 +16,8 @@
 package com.example.measuredatacompose.data
 
 import android.content.Context
+import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -84,6 +86,26 @@ class HealthServicesRepository(private val context: Context) {
         return (DataType.HEART_RATE_BPM in capabilities.supportedDataTypesMeasure)
     }
 
+    val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+    val  mp = MediaPlayer.create(context, alarmSound)
+
+    /**
+     * Returns a cold flow of [MeasureMessage] containing heart rate data.
+     *
+     * When the flow is collected, it registers a `MeasureCallback` to receive heart rate
+     * data from Health Services. The callback is unregistered when the consuming coroutine is
+     * cancelled.
+     *
+     * The flow emits [MeasureMessage.MeasureData] containing a list of [Bpm] objects, or
+     * [MeasureMessage.MeasureAvailability] when the availability of the heart rate sensor
+     * changes.
+     *
+     * [callbackFlow] is used to bridge the callback-based API of Health Services with Kotlin
+     * Flows.
+     *
+     * @return a [Flow] of [MeasureMessage]
+     */
+    fun heartRateMeasureFlow(): Flow<MeasureMessage> = callbackFlow {
     private val _heartRateMeasureFlow = callbackFlow {
         var currentAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
 
@@ -109,6 +131,7 @@ class HealthServicesRepository(private val context: Context) {
                         canRecord = MeasureDataViewModel.CanRecord.get()
                     )
                 }
+                mp.start()
                 if (bpmEvents.isNotEmpty()) {
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                 }
@@ -129,7 +152,7 @@ class HealthServicesRepository(private val context: Context) {
         .onEach { message ->
             if (message is MeasureMessage.MeasureData) {
                 val bpmEvents = message.data
-                
+
                 // Disk I/O handled by BpmDataManager
                 bpmDataManager.writeHeartRateData(bpmEvents)
                 bpmDataManager.trackHighImpactActivity(bpmEvents)
@@ -143,7 +166,7 @@ class HealthServicesRepository(private val context: Context) {
                 // Alert Logic
                 val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
                 val averageBpm = bpmDataManager.getDailyBPMAverage()
-                
+
                 if (latestBpm != null && averageBpm != null) {
                     if (isHeartRateInAlertRange(latestBpm, averageBpm)) {
                         safetyAlert(latestBpm, averageBpm)

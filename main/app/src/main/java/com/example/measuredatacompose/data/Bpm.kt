@@ -19,6 +19,5 @@ data class Bpm(
     val value: Double?,
     val timestamp: Instant,
     val availability: DataTypeAvailability,
-    val isAccurate: Boolean,
-    val canRecord: Boolean
+    val isAccurate: Boolean
 )

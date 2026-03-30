@@ -15,6 +15,7 @@
  */
 package com.example.measuredatacompose.presentation
 
+import android.media.MediaPlayer
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import android.os.Vibrator
 
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
@@ -39,7 +41,6 @@ class MeasureDataViewModel(
     val hr = mutableDoubleStateOf(0.0)
     val availability: MutableState<DataTypeAvailability> =
         mutableStateOf(DataTypeAvailability.UNKNOWN)
-
     val uiState: MutableState<UiState> = mutableStateOf(UiState.Startup)
 
     val alertMessage: MutableState<String?> = mutableStateOf(null)
@@ -73,24 +74,9 @@ class MeasureDataViewModel(
                 UiState.NotSupported
             }
         }
-
         /** This section checks if the pulse is available, and counts until 10 seconds of availability
          *  has passed before sending a go ahead to record the data
          */
-        viewModelScope.launch {
-            while(true) {
-                if (availability.value == DataTypeAvailability.AVAILABLE) {
-                    availableTime++
-                    if (availableTime >= 10) {
-                        CanRecord.set(true)
-                    }
-                } else {
-                    availableTime = 0
-                    CanRecord.set(false)
-                }
-                delay(1000)
-            }
-        }
 
         viewModelScope.launch {
             enabled.collect {
