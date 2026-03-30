@@ -16,6 +16,8 @@
 package com.example.measuredatacompose.data
 
 import android.content.Context
+import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.concurrent.futures.await
@@ -53,6 +55,9 @@ class HealthServicesRepository(context: Context) {
         val capabilities = measureClient.getCapabilitiesAsync().await()
         return (DataType.HEART_RATE_BPM in capabilities.supportedDataTypesMeasure)
     }
+
+    val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+    val  mp = MediaPlayer.create(context, alarmSound)
 
     /**
      * Returns a cold flow of [MeasureMessage] containing heart rate data.
@@ -93,10 +98,10 @@ class HealthServicesRepository(context: Context) {
                         value = it.value,
                         timestamp = Instant.ofEpochMilli(bootTime + it.timeDurationFromBoot.toMillis()),
                         availability = currentAvailability,
-                        isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE,
-                        canRecord = MeasureDataViewModel.CanRecord.get()
+                        isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE
                     )
                 }
+                mp.start()
                 if (bpmEvents.isNotEmpty()) {
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                     bpmDataManager.writeHeartRateData(bpmEvents)

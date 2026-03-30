@@ -17,6 +17,7 @@ import com.example.measuredatacompose.presentation.MeasureDataApp
  * @since 03-27-2026
  */
 class MainActivity : ComponentActivity() {
+    val healthServicesRepository by lazy { HealthServicesRepository(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

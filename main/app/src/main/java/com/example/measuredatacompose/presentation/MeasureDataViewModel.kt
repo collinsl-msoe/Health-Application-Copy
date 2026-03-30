@@ -15,7 +15,7 @@
  */
 package com.example.measuredatacompose.presentation
 
-import android.os.CountDownTimer
+import android.media.MediaPlayer
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.health.services.client.data.DataTypeAvailability
@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import android.os.Vibrator
 
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
@@ -43,18 +44,6 @@ class MeasureDataViewModel(
      *   data to the CallBack object. A more refined technique may be desired in the future, as this only
      *  works as long as the data is being recorded at the same time as it is being scanned.
      **/
-    class CanRecord {
-        companion object {
-            private var canRecord: Boolean = false
-
-            fun get(): Boolean {
-                return canRecord
-            }
-            fun set(value: Boolean) {
-                canRecord = value
-            }
-        }
-    }
     var availableTime = 0
 
     init {
@@ -69,20 +58,6 @@ class MeasureDataViewModel(
         /** This section checks if the pulse is available, and counts until 10 seconds of availability
          *  has passed before sending a go ahead to record the data
          */
-        viewModelScope.launch {
-            while(true) {
-                if (availability.value == DataTypeAvailability.AVAILABLE) {
-                    availableTime++
-                    if (availableTime >= 10) {
-                        CanRecord.set(true)
-                    }
-                } else {
-                    availableTime = 0
-                    CanRecord.set(false)
-                }
-                delay(1000)
-            }
-        }
 
         viewModelScope.launch {
             enabled.collect {
