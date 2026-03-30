@@ -1,6 +1,9 @@
 package com.example.measuredatacompose.data
 
 import android.content.Context
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.health.services.client.HealthServices
@@ -38,6 +41,14 @@ class HealthServicesRepositoryTest {
         // mock static VibrationEffect to prevent "Method not mocked" errors
         mockkStatic(VibrationEffect::class)
         every { VibrationEffect.createOneShot(any(), any()) } returns mockk(relaxed = true)
+
+        // Mock static RingtoneManager
+        mockkStatic(RingtoneManager::class)
+        every { RingtoneManager.getDefaultUri(any()) } returns mockk<Uri>(relaxed = true)
+
+        // Mock static MediaPlayer
+        mockkStatic(MediaPlayer::class)
+        every { MediaPlayer.create(any(), any<Uri>()) } returns mockk(relaxed = true)
 
         // Setup Vibrator mock
         every { context.getSystemService(Vibrator::class.java) } returns vibrator

@@ -11,12 +11,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.presentation.MeasureDataApp
 import com.example.measuredatacompose.presentation.NotSupportedScreen
 import com.example.measuredatacompose.presentation.Screen1
-import com.example.measuredatacompose.data.HealthServicesRepository
-import com.example.measuredatacompose.data.HealthServicesRepository
-import com.example.measuredatacompose.presentation.MeasureDataApp
 
 /**
  * Sets up the content view & initializes the navigation system for the app.
@@ -31,8 +29,8 @@ class MainActivity : ComponentActivity() {
         val healthServicesRepository = (application as MainApplication).healthServicesRepository
 
         setContent {
-            //MeasureDataApp(healthServicesRepository = healthServicesRepository)
-            ScreenTest()
+            MeasureDataApp(healthServicesRepository = healthServicesRepository)
+            //ScreenTest()
         }
     }
 

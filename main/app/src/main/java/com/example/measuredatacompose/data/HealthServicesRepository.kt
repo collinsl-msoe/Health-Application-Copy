@@ -87,7 +87,7 @@ class HealthServicesRepository(private val context: Context) {
     }
 
     val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-    val  mp = MediaPlayer.create(context, alarmSound)
+    val mp = MediaPlayer.create(context, alarmSound)
 
     /**
      * Returns a cold flow of [MeasureMessage] containing heart rate data.
@@ -105,7 +105,6 @@ class HealthServicesRepository(private val context: Context) {
      *
      * @return a [Flow] of [MeasureMessage]
      */
-    fun heartRateMeasureFlow(): Flow<MeasureMessage> = callbackFlow {
     private val _heartRateMeasureFlow = callbackFlow {
         var currentAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
 
