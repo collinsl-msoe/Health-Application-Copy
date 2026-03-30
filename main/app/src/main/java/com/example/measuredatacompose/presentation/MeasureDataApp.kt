@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.VerticalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.AppScaffold
@@ -50,25 +51,37 @@ fun MeasureDataApp(
 
 
             if (uiState == UiState.Supported) {
-                //val permissionState = rememberPermissionState(
-                //    permission = PERMISSION,
-                //    onPermissionResult = { granted ->
-                //        if (granted) viewModel.toggleEnabled()
-                //    },
-                //)
-                VerticalPager(state = pagerState,
+                VerticalPager(
+                    state = pagerState,
                     modifier = Modifier.fillMaxSize()
                 ) {page ->
                     when(page) {
-                        0 -> MeasureDataScreen(
-                             hr = hr,
-                             availability = availability,
-                            //enabled = enabled,
-                            //onButtonClick = { viewModel.toggleEnabled() },
-                            //permissionState = permissionState,
-                        )
-                        1 -> HighImpactScreen(healthServicesRepository.bpmDataManager.totalDailyHIDuration.toString(),
-                            healthServicesRepository.bpmDataManager.burstHIDuration.toString())
+                        0 -> HorizontalPager(
+                            state = rememberPagerState(pageCount = { 2 }),
+                            modifier = Modifier.fillMaxSize()
+                        ) { page2 ->
+                            when (page2) {
+                                0 -> MeasureDataScreen(
+                                    hr = hr,
+                                    availability = availability,
+                                    //enabled = enabled,
+                                    //onButtonClick = { viewModel.toggleEnabled() },
+                                    //permissionState = permissionState,
+                                )
+                                1 -> HighImpactScreen(
+                                    healthServicesRepository.bpmDataManager.totalDailyHIDuration.toString(),
+                                    healthServicesRepository.bpmDataManager.burstHIDuration.toString()
+                                )
+                            }
+                        }
+                        1 -> HorizontalPager(
+                            state = rememberPagerState(pageCount = { 1 }),
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            when (page) {
+                                0 -> SettingsScreen()
+                            }
+                        }
                     }
                 }
 
