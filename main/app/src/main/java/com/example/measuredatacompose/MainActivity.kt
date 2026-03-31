@@ -9,6 +9,7 @@ package com.example.measuredatacompose
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.presentation.MeasureDataApp
 
 /**
@@ -17,7 +18,6 @@ import com.example.measuredatacompose.presentation.MeasureDataApp
  * @since 03-27-2026
  */
 class MainActivity : ComponentActivity() {
-    val healthServicesRepository by lazy { HealthServicesRepository(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

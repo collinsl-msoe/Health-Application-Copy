@@ -8,7 +8,7 @@
  *     https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
+ * distributed under the License is distributed on an \"AS IS\" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
@@ -18,11 +18,9 @@ package com.example.measuredatacompose.presentation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.health.services.client.data.DataTypeAvailability
@@ -31,21 +29,12 @@ import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
-import com.example.measuredatacompose.R
 import com.example.measuredatacompose.theme.MeasureDataTheme
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionState
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.isGranted
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun MeasureDataScreen(
     hr: Double,
     availability: DataTypeAvailability,
-    enabled: Boolean,
-    onButtonClick: () -> Unit,
-    permissionState: PermissionState,
     alertMessage: String? = null,
     onDismissAlert: () -> Unit = {},
 ) {
@@ -58,27 +47,6 @@ fun MeasureDataScreen(
             hr = hr,
             availability = availability,
         )
-//        Button(
-//            modifier = Modifier.fillMaxWidth(0.5f),
-//            onClick = {
-//                if (permissionState.status.isGranted) {
-//                    onButtonClick()
-//                } else {
-//                    permissionState.launchPermissionRequest()
-//                }
-//            },
-//        ) {
-//            val buttonTextId = if (enabled) {
-//                R.string.stop
-//            } else {
-//                R.string.start
-//            }
-//            Text(
-//                modifier = Modifier.fillMaxWidth(),
-//                text = stringResource(buttonTextId),
-//                textAlign = TextAlign.Center,
-//            )
-//        }
     }
 
     if (alertMessage != null) {
@@ -108,7 +76,6 @@ fun MeasureDataScreen(
     }
 }
 
-@ExperimentalPermissionsApi
 @Preview(
     device = WearDevices.SMALL_ROUND,
     showBackground = false,
@@ -116,23 +83,14 @@ fun MeasureDataScreen(
 )
 @Composable
 fun MeasureDataScreenPreview() {
-    val permissionState = object : PermissionState {
-        override val permission = "android.permission.ACTIVITY_RECOGNITION"
-        override val status: PermissionStatus = PermissionStatus.Granted
-        override fun launchPermissionRequest() {}
-    }
     MeasureDataTheme {
         MeasureDataScreen(
             hr = 65.0,
             availability = DataTypeAvailability.AVAILABLE,
-            enabled = false,
-            onButtonClick = {},
-            permissionState = permissionState,
         )
     }
 }
 
-@ExperimentalPermissionsApi
 @Preview(
     device = WearDevices.SMALL_ROUND,
     showBackground = false,
@@ -140,19 +98,10 @@ fun MeasureDataScreenPreview() {
 )
 @Composable
 fun MeasureDataScreenAlertPreview() {
-    val permissionState = object : PermissionState {
-        override val permission = "android.permission.ACTIVITY_RECOGNITION"
-        override val status: PermissionStatus = PermissionStatus.Granted
-        override fun launchPermissionRequest() {}
-    }
-    // TODO unmock
     MeasureDataTheme {
         MeasureDataScreen(
             hr = 105.0,
             availability = DataTypeAvailability.AVAILABLE,
-            enabled = true,
-            onButtonClick = {},
-            permissionState = permissionState,
             alertMessage = "High HR Alert: 105.0 (Avg: 80)",
             onDismissAlert = {}
         )
