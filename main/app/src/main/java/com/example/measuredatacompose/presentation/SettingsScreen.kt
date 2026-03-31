@@ -44,7 +44,7 @@ fun SettingsScreen() {
     ) {
         Icon(
             imageVector = Icons.Default.Settings,
-            contentDescription = "settings",
+            contentDescription = "screen 1",
             tint = Color.Red,
         )
         Text(
@@ -59,7 +59,7 @@ fun SettingsScreen() {
     showSystemUi = true,
 )
 @Composable
-fun SettingsScreenPreview() {
+fun Screen1Preview() {
     MeasureDataTheme {
         SettingsScreen()
     }
