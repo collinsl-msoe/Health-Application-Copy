@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -190,7 +191,8 @@ class HealthServicesRepository(private val context: Context) {
     fun heartRateMeasureFlow(): Flow<MeasureMessage> = _heartRateMeasureFlow
 
     fun isHeartRateInAlertRange(latest: Double, average: Double): Boolean {
-        val diff = Math.abs(latest - average)
+        // TODO unmock this in the future, this is just for show/display purposes
+        val diff = abs(latest - 60.0)
         return diff >= 20.0
     }
 

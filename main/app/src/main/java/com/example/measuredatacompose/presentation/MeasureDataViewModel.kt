@@ -15,7 +15,6 @@
  */
 package com.example.measuredatacompose.presentation
 
-import android.media.MediaPlayer
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,17 +25,16 @@ import androidx.lifecycle.viewModelScope
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HighImpactState
 import com.example.measuredatacompose.data.MeasureMessage
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
-import android.os.Vibrator
 
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
 ) : ViewModel() {
-    val enabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    // Start enabled by default to allow automatic measurement once permission is granted
+    val enabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
 
     val hr = mutableDoubleStateOf(0.0)
     val availability: MutableState<DataTypeAvailability> =
@@ -74,20 +72,17 @@ class MeasureDataViewModel(
                 UiState.NotSupported
             }
         }
-        /** This section checks if the pulse is available, and counts until 10 seconds of availability
-         *  has passed before sending a go ahead to record the data
-         */
 
         viewModelScope.launch {
-            enabled.collect {
-                if (it) {
+            enabled.collect { isEnabled ->
+                if (isEnabled) {
                     healthServicesRepository.heartRateMeasureFlow()
                         .takeWhile { enabled.value }
                         .collect { measureMessage ->
                             when (measureMessage) {
                                 is MeasureMessage.MeasureData -> {
                                     measureMessage.data.lastOrNull()?.let { bpm ->
-                                        hr.doubleValue = bpm.value!!
+                                        hr.doubleValue = bpm.value ?: 0.0
                                         availability.value = bpm.availability
                                     }
                                 }
