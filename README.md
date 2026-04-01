@@ -14,7 +14,6 @@ This layer is responsible for abstracting the data source from the rest of the a
 # Version Log - MeasureDataCompose App
 
 ## v2.0.0 (Latest)
-*Merge into main scheduled for 03-30-2026*
 
 ### New Features
 - **Safety Alert System**: Real-time heart rate monitoring with automated alerts for anomalies (±20 BPM from average).
@@ -88,6 +87,12 @@ git push -uf origin main
  - **Coverage**: 
     - heart rate range calculations
     - haptic feedback triggers
+
+## Known Bugs & Issues
+
+- Delayed Sensor Initialization Or Not Reading: There is a ~10-second delay on startup before BPM data displays. This was orginally by design, but the code for that delay has now been removed. The current issue may be partially due to the WhileSubscribed(5000) strategy in the Repository, which only starts the sensor after the UI is fully loaded. However, there is still a delay between when the UI is loaded and the sensor starts reading. Other users have reported issues with the sensor not reading at all.
+- UI Blocking on Startup: The uiState check in MeasureDataApp is a blocking check (if (uiState == UiState.Supported)). If hasHeartRateCapability() takes long to resolve, the user sees a blank screen or a "Startup" state before the Pagers are even initialized.
+- Continuous Alert Triggering: Once a heart rate is out of range, the app triggers a new haptic vibration and UI alert for every single data point received, rather than once per "event." This results in a non-stop stream of vibrations and popups until the heart rate returns to the normal range.
 
 ## Authors 
 
