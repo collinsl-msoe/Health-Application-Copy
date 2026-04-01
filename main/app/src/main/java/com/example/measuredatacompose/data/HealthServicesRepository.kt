@@ -87,15 +87,15 @@ class HealthServicesRepository(private val context: Context) {
         return (DataType.HEART_RATE_BPM in capabilities.supportedDataTypesMeasure)
     }
 
-    val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-    val mp = MediaPlayer.create(context, alarmSound)
+    val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)!!
+    val mp = MediaPlayer.create(context, alarmSound)!!
 
     /**
      * Returns a cold flow of [MeasureMessage] containing heart rate data.
      *
      * When the flow is collected, it registers a `MeasureCallback` to receive heart rate
      * data from Health Services. The callback is unregistered when the consuming coroutine is
-     * cancelled.
+     * canceled.
      *
      * The flow emits [MeasureMessage.MeasureData] containing a list of [Bpm] objects, or
      * [MeasureMessage.MeasureAvailability] when the availability of the heart rate sensor
@@ -191,7 +191,7 @@ class HealthServicesRepository(private val context: Context) {
     fun heartRateMeasureFlow(): Flow<MeasureMessage> = _heartRateMeasureFlow
 
     fun isHeartRateInAlertRange(latest: Double, average: Double): Boolean {
-        // TODO unmock this in the future, this is just for show/display purposes
+        // TODO un-mock this in the future, this is just for show/display purposes
         val diff = abs(latest - 60.0)
         return diff >= 20.0
     }

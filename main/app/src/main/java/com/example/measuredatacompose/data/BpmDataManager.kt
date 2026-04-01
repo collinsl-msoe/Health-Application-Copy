@@ -22,8 +22,8 @@ class BpmDataManager(private val directory: File) {
     private val dailyBPMAverages = File(directory, "bpmAverages.bin")
 
     private var previous: Bpm? = null
-    var totalDailyHIDuration = Duration.ZERO
-    var burstHIDuration = Duration.ZERO
+    var totalDailyHIDuration = Duration.ZERO!!
+    var burstHIDuration = Duration.ZERO!!
 
     fun writeHeartRateData(heartRateBpm: List<Bpm>) {
 
@@ -91,11 +91,10 @@ class BpmDataManager(private val directory: File) {
                         bpmSum += value
                         sampleCount++
                     }
-
                 }
             }
         } catch (e: EOFException) {
-
+            // End of file reached, this is expected when reading until the end.
         } catch (e: Exception) {
             Log.e(TAG, "File read error", e)
             return null

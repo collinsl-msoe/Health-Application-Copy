@@ -61,7 +61,6 @@ class MeasureDataViewModel(
             }
         }
     }
-    var availableTime = 0
 
     init {
         viewModelScope.launch {
