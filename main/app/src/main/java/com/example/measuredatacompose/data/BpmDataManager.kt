@@ -1,6 +1,7 @@
 package com.example.measuredatacompose.data
 
 import android.util.Log
+import androidx.health.services.client.data.DataTypeAvailability
 import com.example.measuredatacompose.TAG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -105,6 +106,28 @@ class BpmDataManager(private val directory: File) {
             return null
         }
         return bpmSum / sampleCount
+    }
+
+    fun getHeartRateData(bpmData: File = File(directory, "${LocalDate.now()}.bin")): List<Bpm> {
+        val heartRateBPM = mutableListOf<Bpm>()
+
+        try {
+            DataInputStream(BufferedInputStream(FileInputStream(bpmData))).use { input ->
+                while (true) {
+                    val value = input.readDouble()
+                    val timestamp = input.readLong()
+                    val isAccurate = input.readBoolean()
+
+                    heartRateBPM.add(Bpm(value, Instant.ofEpochMilli(timestamp), DataTypeAvailability.AVAILABLE, isAccurate, true))
+                }
+            }
+        } catch (_: EOFException) {
+
+        } catch (e: Exception) {
+            Log.e(TAG, "File read error", e)
+        }
+
+        return heartRateBPM
     }
 
     fun trackHighImpactActivity(heartRateBPM: List<Bpm>) {

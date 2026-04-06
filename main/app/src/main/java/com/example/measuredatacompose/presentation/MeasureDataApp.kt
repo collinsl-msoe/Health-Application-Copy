@@ -53,6 +53,7 @@ fun MeasureDataApp(
             val alertMessage by viewModel.alertMessage
             // Observe high impact state to make stats reactive
             val highImpactState by viewModel.highImpactState.collectAsState()
+            val hourlyUi by viewModel.hourlyUi.collectAsState()
 
             val permissionState = rememberPermissionState(
                 permission = PERMISSION,
@@ -74,7 +75,7 @@ fun MeasureDataApp(
                 ) { page ->
                     when (page) {
                         0 -> HorizontalPager(
-                            state = rememberPagerState(pageCount = { 2 }),
+                            state = rememberPagerState(pageCount = { 3 }),
                             modifier = Modifier.fillMaxSize()
                         ) { page2 ->
                             when (page2) {
@@ -88,6 +89,7 @@ fun MeasureDataApp(
                                     totalDailyHIDuration = highImpactState.totalDailyDuration.toString(),
                                     burstHIDuration = highImpactState.burstDuration.toString()
                                 )
+                                2 -> HourlyDataScreen(hourlyUi)
                             }
                         }
                         1 -> HorizontalPager(
