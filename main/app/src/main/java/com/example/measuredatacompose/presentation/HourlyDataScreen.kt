@@ -22,7 +22,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 @Composable
-fun HourlyDataScreen(hourlyDataManager: HourlyDataManager) {
+fun HourlyDataScreen(message : String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -31,13 +31,13 @@ fun HourlyDataScreen(hourlyDataManager: HourlyDataManager) {
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "Hourly Average BPM",
+            text = "Hourly BPM",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.secondary,
             textAlign = TextAlign.Center
         )
         Text(
-            text = hourlyDataManager.toString(),
+            text = message,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Left
         )
@@ -53,7 +53,7 @@ fun HourlyDataScreen(hourlyDataManager: HourlyDataManager) {
 fun HourlyDataScreenPreview() {
     MeasureDataTheme {
         val hourlyDataManager = HourlyDataManager(TEST_BPM_LIST)
-        HourlyDataScreen(hourlyDataManager)
+        HourlyDataScreen(hourlyDataManager.toString())
     }
 }
 

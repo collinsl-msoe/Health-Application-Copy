@@ -54,16 +54,51 @@ class HourlyDataManager {
         val stringBuilder = StringBuilder()
         for ((hour, aggregate) in hourlyData) {
             if (aggregate != null) {
-                stringBuilder.append("$hour:00 - ${aggregate.avgBPM}BPM\n")
+                if (hour != null) {
+                    if(hour < 10) {
+                        stringBuilder.append("0")
+                    }
+                }
+                stringBuilder.append("$hour:00\t\t${aggregate.avgBPM}\tBPM\n")
             }
+        }
+        if(stringBuilder.isEmpty()) {
+            return "No data available"
         }
         return stringBuilder.toString()
     }
 
+    /**
+     * Returns the number of hours for which data is available.
+     * @return The number of hours with data.
+     */
     fun size(): Int {
         return hourlyData.size
     }
 
+    /**
+     * Checks if the hourly data manager has no data.
+     * @return True if there is no data, false otherwise.
+     */
+    fun isEmpty(): Boolean {
+        return hourlyData.isEmpty()
+    }
+
+    /**
+     * Checks if there is data for a specific hour.
+     * @param hour The hour (0-23) to check for data.
+     * @return True if there is data for the specified hour, false otherwise.
+     */
+    fun includes(hour: Int): Boolean {
+        return hourlyData.containsKey(hour)
+    }
+
+    /**
+     * Retrieves the average BPM for a specific hour.
+     * @param hour The hour (0-23) for which to retrieve the average BPM.
+     * @return The average BPM for the specified hour.
+     * @throws IllegalArgumentException if there is no data for the specified hour.
+     */
     fun get(hour: Int): Double {
         val bpm = hourlyData[hour]?.avgBPM
         if (bpm != null) {
@@ -83,5 +118,4 @@ class HourlyDataManager {
             .atZone(ZoneId.systemDefault())
             .hour
     }
-
 }
