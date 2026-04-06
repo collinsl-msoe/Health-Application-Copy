@@ -66,11 +66,11 @@ class HourlyDataManagerTest {
 
     @Test
     fun testToString() {
-        val expected = "08:00\t\t1.0\tBPM\n" +
-                "09:00\t\t2.0\tBPM\n" +
-                "10:00\t\t3.0\tBPM\n" +
-                "11:00\t\t4.0\tBPM\n" +
-                "12:00\t\t5.0\tBPM\n"
+        val expected = "08:00 - 1.00 BPM\n" +
+                "09:00 - 2.00 BPM\n" +
+                "10:00 - 3.00 BPM\n" +
+                "11:00 - 4.00 BPM\n" +
+                "12:00 - 5.00 BPM\n"
         Assert.assertEquals(expected, manager.toString())
         Assert.assertEquals("No data available", emptyManager.toString())
     }

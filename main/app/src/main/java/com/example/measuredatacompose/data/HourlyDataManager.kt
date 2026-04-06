@@ -1,5 +1,7 @@
 package com.example.measuredatacompose.data
 
+import java.math.BigDecimal
+import java.math.MathContext
 import java.time.ZoneId
 
 class HourlyDataManager {
@@ -59,7 +61,8 @@ class HourlyDataManager {
                         stringBuilder.append("0")
                     }
                 }
-                stringBuilder.append("$hour:00\t\t${aggregate.avgBPM}\tBPM\n")
+                val bpm = BigDecimal(aggregate.avgBPM).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()
+                stringBuilder.append("$hour:00 - ${bpm} BPM\n")
             }
         }
         if(stringBuilder.isEmpty()) {

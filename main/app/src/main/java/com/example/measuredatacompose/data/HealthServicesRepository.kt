@@ -74,12 +74,18 @@ class HealthServicesRepository(private val context: Context) {
     private val _highImpactState = MutableStateFlow(HighImpactState())
     val highImpactState: StateFlow<HighImpactState> = _highImpactState.asStateFlow()
 
+    private val _hourlyUi = MutableStateFlow("No data available")
+    val hourlyUi: StateFlow<String> = _hourlyUi.asStateFlow()
+
     init {
         bpmDataManager.reloadHighImpactInfo()
         _highImpactState.value = HighImpactState(
             totalDailyDuration = bpmDataManager.totalDailyHIDuration,
             burstDuration = bpmDataManager.burstHIDuration
         )
+        repositoryScope.launch(Dispatchers.IO) {
+            refreshHourlyUi()
+        }
     }
 
     suspend fun hasHeartRateCapability(): Boolean {
@@ -163,6 +169,10 @@ class HealthServicesRepository(private val context: Context) {
                     burstDuration = bpmDataManager.burstHIDuration
                 )
 
+                repositoryScope.launch(Dispatchers.IO) {
+                    refreshHourlyUi()
+                }
+
                 // Alert Logic
                 val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
                 val averageBpm = bpmDataManager.getDailyBPMAverage()
@@ -221,6 +231,15 @@ class HealthServicesRepository(private val context: Context) {
     private fun triggerHaptics() {
         val vibrator = context.getSystemService(Vibrator::class.java)
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    private fun refreshHourlyUi() {
+        val heartRateData = bpmDataManager.getHeartRateData()
+        _hourlyUi.value = if (heartRateData.isEmpty()) {
+            "No data available"
+        } else {
+            HourlyDataManager(heartRateData.toMutableList()).toString()
+        }
     }
 }
 
