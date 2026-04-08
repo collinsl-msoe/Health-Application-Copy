@@ -74,6 +74,9 @@ class HealthServicesRepository(private val context: Context) {
     private val _highImpactState = MutableStateFlow(HighImpactState())
     val highImpactState: StateFlow<HighImpactState> = _highImpactState.asStateFlow()
 
+    private var lastSafetyAlertTime: Instant = Instant.EPOCH
+    private var highImpactAlertSent = false
+
     init {
         bpmDataManager.reloadHighImpactInfo()
         _highImpactState.value = HighImpactState(
@@ -174,8 +177,14 @@ class HealthServicesRepository(private val context: Context) {
                 }
 
                 // High Impact Activity Threshold Alert
-                if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
-                    sendAlert("High Impact Activity detected for over 30s!")
+                if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(120)) {
+                    if (!highImpactAlertSent) {
+                        sendAlert("High Impact Activity detected!")
+                        triggerHaptics()
+                        highImpactAlertSent = true
+                    }
+                } else if (bpmDataManager.burstHIDuration == Duration.ZERO) {
+                    highImpactAlertSent = false
                 }
             }
         }
@@ -197,6 +206,12 @@ class HealthServicesRepository(private val context: Context) {
     }
 
     fun safetyAlert(latest: Double, average: Double) {
+        val now = Instant.now()
+        if (Duration.between(lastSafetyAlertTime, now) < Duration.ofMinutes(2)) {
+            return
+        }
+        lastSafetyAlertTime = now
+
         val type = if (latest > average) "High" else "Low"
         val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
         sendAlert(message)
