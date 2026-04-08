@@ -44,6 +44,7 @@ class MeasureDataViewModel(
     val alertMessage: MutableState<String?> = mutableStateOf(null)
 
     val highImpactState: StateFlow<HighImpactState> = healthServicesRepository.highImpactState
+    val hourlyUi: StateFlow<String> = healthServicesRepository.hourlyUi
 
     /** Can record is a companion class that is being used to circumvent an inability to add additional
      *   data to the CallBack object. A more refined technique may be desired in the future, as this only
