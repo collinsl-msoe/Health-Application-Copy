@@ -42,6 +42,7 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 fun HrLabel(
     hr: Double,
     availability: DataTypeAvailability,
+    color: Color
 ) {
     val icon = when (availability) {
         DataTypeAvailability.AVAILABLE -> Icons.Default.Favorite
@@ -69,6 +70,7 @@ fun HrLabel(
         Text(
             text = text,
             style = MaterialTheme.typography.displayLarge,
+            color = color,
         )
     }
 }
@@ -85,6 +87,7 @@ fun HrLabelPreview() {
         HrLabel(
             hr = 121.2,
             availability = DataTypeAvailability.AVAILABLE,
+            color = Color.Yellow
         )
     }
 }
