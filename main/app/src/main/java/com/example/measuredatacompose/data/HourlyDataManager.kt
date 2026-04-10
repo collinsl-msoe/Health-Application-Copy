@@ -1,9 +1,9 @@
 package com.example.measuredatacompose.data
 
-import java.math.BigDecimal
-import java.math.MathContext
 import java.time.ZoneId
+import java.util.TreeMap
 
+//Implemented a TreeMap to store the hourly data in a sorted manner
 class HourlyDataManager {
     @JvmRecord
     data class HourlyAggregate(val avgBPM: Double, val entries: Int)
@@ -11,10 +11,10 @@ class HourlyDataManager {
     var hourlyData: MutableMap<Int?, HourlyAggregate?>
 
     constructor() {
-        this.hourlyData = HashMap<Int?, HourlyAggregate?>()
+        this.hourlyData = TreeMap<Int?, HourlyAggregate?>()
     }
     constructor(hourlyDataList: MutableList<Bpm>) {
-        this.hourlyData = HashMap<Int?, HourlyAggregate?>()
+        this.hourlyData = TreeMap<Int?, HourlyAggregate?>()
         addAll(hourlyDataList)
     }
 
@@ -55,14 +55,10 @@ class HourlyDataManager {
     fun toString(): String {
         val stringBuilder = StringBuilder()
         for ((hour, aggregate) in hourlyData) {
-            if (aggregate != null) {
-                if (hour != null) {
-                    if(hour < 10) {
-                        stringBuilder.append("0")
-                    }
-                }
-                val bpm = BigDecimal(aggregate.avgBPM).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()
-                stringBuilder.append("$hour:00 - ${bpm} BPM\n")
+            if (aggregate != null && hour != null) {
+                val period = if (hour < 12) "AM" else "PM"
+                val formattedHour = if (hour % 12 == 0) 12 else hour % 12
+                stringBuilder.append("$formattedHour:00$period - ${aggregate.avgBPM.toInt()} BPM\n")
             }
         }
         if(stringBuilder.isEmpty()) {
