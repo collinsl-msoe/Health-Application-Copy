@@ -111,6 +111,7 @@ class MeasureDataViewModel(
 
     fun dismissAlert() {
         alertMessage.value = null
+        healthServicesRepository.stopAlertSound()
     }
 }
 

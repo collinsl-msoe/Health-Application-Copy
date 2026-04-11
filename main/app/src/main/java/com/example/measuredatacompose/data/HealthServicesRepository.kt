@@ -134,7 +134,6 @@ class HealthServicesRepository(private val context: Context) {
                         canRecord = MeasureDataViewModel.CanRecord.get()
                     )
                 }
-                mp.start()
                 if (bpmEvents.isNotEmpty()) {
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                 }
@@ -177,10 +176,10 @@ class HealthServicesRepository(private val context: Context) {
                 }
 
                 // High Impact Activity Threshold Alert
-                if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(120)) {
+                if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
                     if (!highImpactAlertSent) {
                         sendAlert("High Impact Activity detected!")
-                        triggerHaptics()
+                        triggerAlertSideEffects()
                         highImpactAlertSent = true
                     }
                 } else if (bpmDataManager.burstHIDuration == Duration.ZERO) {
@@ -202,7 +201,7 @@ class HealthServicesRepository(private val context: Context) {
     fun isHeartRateInAlertRange(latest: Double, average: Double): Boolean {
         // TODO unmock this in the future, this is just for show/display purposes
         val diff = abs(latest - 60.0)
-        return diff >= 20.0
+        return diff >= 30.0
     }
 
     fun safetyAlert(latest: Double, average: Double) {
@@ -215,7 +214,7 @@ class HealthServicesRepository(private val context: Context) {
         val type = if (latest > average) "High" else "Low"
         val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
         sendAlert(message)
-        triggerHaptics()
+        triggerAlertSideEffects()
     }
 
     private fun sendAlert(message: String) {
@@ -233,9 +232,25 @@ class HealthServicesRepository(private val context: Context) {
         return items
     }
 
-    private fun triggerHaptics() {
+    private fun triggerAlertSideEffects() {
         val vibrator = context.getSystemService(Vibrator::class.java)
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
+        try {
+            mp?.start()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error playing alert sound", e)
+        }
+    }
+
+    fun stopAlertSound() {
+        try {
+            if (mp?.isPlaying == true) {
+                mp.pause()
+                mp.seekTo(0)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error stopping alert sound", e)
+        }
     }
 }
 
