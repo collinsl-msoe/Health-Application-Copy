@@ -19,7 +19,10 @@ import android.app.Application
 import com.example.measuredatacompose.data.HealthServicesRepository
 
 const val TAG = "Measure Data Sample"
-const val PERMISSION = android.Manifest.permission.BODY_SENSORS
+val PERMISSIONS = listOf(
+    android.Manifest.permission.BODY_SENSORS,
+    android.Manifest.permission.FOREGROUND_SERVICE_HEALTH
+)
 
 class MainApplication : Application() {
     val healthServicesRepository by lazy { HealthServicesRepository(this) }

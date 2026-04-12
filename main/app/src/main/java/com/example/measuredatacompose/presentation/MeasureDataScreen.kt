@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.health.services.client.data.DataTypeAvailability
@@ -35,6 +36,7 @@ import com.example.measuredatacompose.theme.MeasureDataTheme
 @Composable
 fun MeasureDataScreen(
     hr: Double,
+    dailyAverage: Double?,
     availability: DataTypeAvailability,
     alertMessage: String? = null,
     onDismissAlert: () -> Unit = {},
@@ -44,9 +46,18 @@ fun MeasureDataScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        //The BPM number changes colors based on how high the BPM is
         HrLabel(
             hr = hr,
             availability = availability,
+            color = if (availability != DataTypeAvailability.AVAILABLE) Color.White
+                    else if (hr < 100) Color.Green
+                    else if (hr < 140) Color.Yellow
+                    else Color.Red
+        )
+        Text(
+            text = "Today's Average: ${dailyAverage?.toInt() ?: "--"}",
+            style = MaterialTheme.typography.bodyMedium,
         )
     }
 
@@ -87,6 +98,7 @@ fun MeasureDataScreenPreview() {
     MeasureDataTheme {
         MeasureDataScreen(
             hr = 65.0,
+            dailyAverage = 95.0,
             availability = DataTypeAvailability.AVAILABLE,
         )
     }
@@ -102,6 +114,7 @@ fun MeasureDataScreenAlertPreview() {
     MeasureDataTheme {
         MeasureDataScreen(
             hr = 105.0,
+            dailyAverage = 80.0,
             availability = DataTypeAvailability.AVAILABLE,
             alertMessage = "High HR Alert: 105.0 (Avg: 80)",
             onDismissAlert = {}
