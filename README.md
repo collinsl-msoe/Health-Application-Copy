@@ -11,6 +11,36 @@ This layer is responsible for the user interface and handling user interactions.
 **Data Layer (data package)**
 This layer is responsible for abstracting the data source from the rest of the application.
 
+# Version Log - MeasureDataCompose App
+
+## v2.0.0 (Latest)
+
+### New Features
+- **Safety Alert System**: Real-time heart rate monitoring with automated alerts for anomalies (±20 BPM from average).
+- **Haptic Feedback**: Watch vibrates (500ms) when a safety alert is triggered.
+- **High-Impact Activity Alerts**: Triggers a notification if high-impact movement is detected for more than 30 seconds.
+- **Automated Permissions**: Body sensor permissions are requested automatically on app startup, removing the need for manual permission buttons.
+- **Continuous Monitoring**: App starts sensor readings automatically once permissions are granted.
+- **Grid Navigation**: 2D grid UI using nested pagers to navigate between live data, stats, and settings.
+- **Reactive UI**: High-impact duration stats update in real-time on the dashboard.
+
+### Improvements
+- Refactored `HealthServicesRepository` to use a shared hot flow for data processing and alerting.
+- Moved sensor reading logic into a background-ready flow in the Repository layer.
+- Simplified `MeasureDataScreen` UI for better focus on data and alerts.
+
+---
+
+## v1.0.0 (Base Version)
+*Original release*
+
+### Features
+- Basic heart rate monitoring using Health Services API.
+- Heart rate display with connection status icons (Acquiring/Available).
+- Persistence of heart rate data to local CSV storage.
+- Manual start/stop controls for sensor recording.
+- Basic high-impact activity tracking (saved to disk).
+
 ## Installation Instructions
 
 To build and run this application on a Wear OS device, you'll need Android Studio and a connected Wear OS device (either a physical watch or an emulator).
@@ -48,6 +78,21 @@ git remote add origin https://gitlab.com/msoe.edu/sdl/y26swe2710-hasker/2-gafas-
 git branch -M main
 git push -uf origin main
 ```
+
+#### Unit Testing
+ The business logic for safety alerts and heart rate analysis is verified using JUnit and MockK for vibration and flow mocking.
+​
+ - **Location**: `app/src/test/java/com/example/measuredatacompose/data/HealthServicesRepositoryTest.kt`
+ - **How to Run**: Right-click the `HealthServicesRepositoryTest` file in the project view and select **Run 'HealthServicesRepositoryTest'**.
+ - **Coverage**: 
+    - heart rate range calculations
+    - haptic feedback triggers
+
+## Known Bugs & Issues
+
+- Delayed Sensor Initialization Or Not Reading: There is a ~10-second delay on startup before BPM data displays. This was orginally by design, but the code for that delay has now been removed. The current issue may be partially due to the WhileSubscribed(5000) strategy in the Repository, which only starts the sensor after the UI is fully loaded. However, there is still a delay between when the UI is loaded and the sensor starts reading. Other users have reported issues with the sensor not reading at all.
+- UI Blocking on Startup: The uiState check in MeasureDataApp is a blocking check (if (uiState == UiState.Supported)). If hasHeartRateCapability() takes long to resolve, the user sees a blank screen or a "Startup" state before the Pagers are even initialized.
+- Continuous Alert Triggering: Once a heart rate is out of range, the app triggers a new haptic vibration and UI alert for every single data point received, rather than once per "event." This results in a non-stop stream of vibrations and popups until the heart rate returns to the normal range.
 
 ## Authors 
 

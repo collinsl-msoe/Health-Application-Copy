@@ -16,28 +16,69 @@
 package com.example.measuredatacompose.presentation
 
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.measuredatacompose.data.Bpm
 import com.example.measuredatacompose.data.HealthServicesRepository
+import com.example.measuredatacompose.data.HighImpactState
 import com.example.measuredatacompose.data.MeasureMessage
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
 ) : ViewModel() {
-    val enabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
-
-    val hr: MutableState<Double> = mutableStateOf(0.0)
+    val enabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
+    val hr = mutableDoubleStateOf(0.0)
     val availability: MutableState<DataTypeAvailability> =
         mutableStateOf(DataTypeAvailability.UNKNOWN)
-
     val uiState: MutableState<UiState> = mutableStateOf(UiState.Startup)
+
+    val alertMessage: MutableState<String?> = mutableStateOf(null)
+
+    val highImpactState: StateFlow<HighImpactState> = healthServicesRepository.highImpactState
+    val hourlyUi: StateFlow<String> = healthServicesRepository.hourlyUi
+    val dailyAverage = mutableStateOf<Double?>(null)
+
+    //Fixed the data collection flow so that the UI can keep up with the background service
+    val heartRateMessage: StateFlow<MeasureMessage?> = healthServicesRepository.heartRateMeasureFlow()
+        .onEach { measureMessage ->
+            when (measureMessage) {
+                is MeasureMessage.MeasureData -> {
+                    measureMessage.data.lastOrNull()?.let { bpm ->
+                        hr.doubleValue = bpm.value ?: 0.0
+                        availability.value = bpm.availability
+                        dailyAverage.value = healthServicesRepository.bpmDataManager.dailyAverage
+                    }
+                }
+                is MeasureMessage.MeasureAvailability -> {
+                    availability.value = measureMessage.availability
+                }
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(0),
+            initialValue = null
+        )
+
+    class CanRecord {
+        companion object {
+            private var canRecord: Boolean = false
+            fun get(): Boolean = canRecord
+            fun set(value: Boolean) { canRecord = value }
+        }
+    }
+    var availableTime = 0
 
     init {
         viewModelScope.launch {
@@ -49,25 +90,32 @@ class MeasureDataViewModel(
             }
         }
 
+//        viewModelScope.launch {
+//            enabled.collect { isEnabled ->
+//                if (isEnabled) {
+//                    healthServicesRepository.heartRateMeasureFlow()
+//                        .takeWhile { enabled.value }
+//                        .collect { measureMessage ->
+//                            when (measureMessage) {
+//                                is MeasureMessage.MeasureData -> {
+//                                    measureMessage.data.lastOrNull()?.let { bpm ->
+//                                        hr.doubleValue = bpm.value ?: 0.0
+//                                        availability.value = bpm.availability
+//                                        dailyAverage.value = healthServicesRepository.bpmDataManager.dailyAverage
+//                                    }
+//                                }
+//                                is MeasureMessage.MeasureAvailability -> {
+//                                    availability.value = measureMessage.availability
+//                                }
+//                            }
+//                        }
+//                }
+//            }
+//        }
+
         viewModelScope.launch {
-            enabled.collect {
-                if (it) {
-                    healthServicesRepository.heartRateMeasureFlow()
-                        .takeWhile { enabled.value }
-                        .collect { measureMessage ->
-                            when (measureMessage) {
-                                is MeasureMessage.MeasureData -> {
-                                    measureMessage.data.lastOrNull()?.let { bpm ->
-                                        hr.value = bpm.value!!
-                                        availability.value = bpm.availability
-                                    }
-                                }
-                                is MeasureMessage.MeasureAvailability -> {
-                                    availability.value = measureMessage.availability
-                                }
-                            }
-                        }
-                }
+            healthServicesRepository.alerts.collect { message ->
+                alertMessage.value = message
             }
         }
     }
@@ -77,6 +125,10 @@ class MeasureDataViewModel(
         if (!enabled.value) {
             availability.value = DataTypeAvailability.UNKNOWN
         }
+    }
+
+    fun dismissAlert() {
+        alertMessage.value = null
     }
 }
 
@@ -95,7 +147,7 @@ class MeasureDataViewModelFactory(
 }
 
 sealed class UiState {
-    object Startup : UiState()
-    object NotSupported : UiState()
-    object Supported : UiState()
+    data object Startup : UiState()
+    data object NotSupported : UiState()
+    data object Supported : UiState()
 }
