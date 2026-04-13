@@ -88,6 +88,30 @@ git push -uf origin main
     - heart rate range calculations
     - haptic feedback triggers
 
+#### Integration Testing
+  Currently, integration testing exists for the connection to the manager portal. This test simulates the watch's heart rate sensor and validates that data is correctly serialized and published to the MQTT broker using the manager portal's schema. To run the integration tests and verify the MQTT connection to the manager portal, follow these instructions:
+
+  ##### 1. Start the MQTT Broker
+  Ensure you have a broker running on your host machine. Using Docker is the easiest method: ``bash docker run -it -p 1883:1883 eclipse-mosquitto``
+
+  *Note: If authentication is required, you may need a custom `mosquitto.conf`.*
+
+  ##### 2. Configure the IP Address
+  The test in `MessagingSimulationTest.kt` is currently set to `10.0.2.2`, which is the special alias for your host's `localhost` when using the **Android Emulator**. 
+  - **Emulator**: No changes needed.
+  - **Physical Device**: Change `brokerIp` in `MessagingSimulationTest.kt` to your computer's local network IP (e.g., `192.168.1.5`).
+
+  ##### 3. Execute the Simulation
+  You can trigger the test in two ways:
+
+  - **Android Studio**: Open `app/src/androidTest/java/com/example/measuredatacompose/MessagingSimulationTest.kt` and click the **Run** icon (green arrow) next to the `runHeartRateAlertSimulation` function.
+
+  ##### 4. Verify the Output
+  - **Logcat**: Filter for `Messaging` or `MessageTest` to see real-time connection status and JSON payloads.
+    
+  
+
+
 ## Known Bugs & Issues
 
 - Delayed Sensor Initialization Or Not Reading: There is a ~10-second delay on startup before BPM data displays. This was orginally by design, but the code for that delay has now been removed. The current issue may be partially due to the WhileSubscribed(5000) strategy in the Repository, which only starts the sensor after the UI is fully loaded. However, there is still a delay between when the UI is loaded and the sensor starts reading. Other users have reported issues with the sensor not reading at all.
