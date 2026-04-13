@@ -17,7 +17,7 @@ import kotlin.random.Random
 /**
  * MessageTest is a simulation to replicate the alert flow.
  * It generates fake Heart Rate data, connects to the MQTT broker via the [Messaging] object,
- * then consumes the generated flow and publishes data to the broker.
+ * then consumes the generated flow and publishes data to the broker using the new schema.
  */
 class MessageTest(private val context: Context) {
 
@@ -29,20 +29,20 @@ class MessageTest(private val context: Context) {
         // init the MQTT connection using the passed in broker address
         Messaging.connect(context, brokerAddress)
 
-        // start collecting from tje fake data source
+        // start collecting from the fake data source
         scope.launch {
             testingMeasureFlow().collect { message ->
                 when (message) {
                     is MeasureMessage.MeasureData -> {
                         val lastBpm = message.data.lastOrNull()
                         if (lastBpm != null) {
+                            // Use the new helper methods which handle the manager portal's schema
+                            Messaging.sendHeartRateUpdate(lastBpm.value?.toInt() ?: 0)
+                            Messaging.sendHealthData(heartRate = lastBpm.value)
 
-                            // check for the alert condition & publish if alerting
+                            // check for the alert condition & publish status if alerting
                             if ((lastBpm.value ?: 0.0) > 100.0) {
-                                Messaging.publish(
-                                    "wearos/alerts", 
-                                    "{\"alert\": \"High Heart Rate Detected\", \"bpm\": ${lastBpm.value}}"
-                                )
+                                Messaging.sendStatus("alert: High Heart Rate Detected (${lastBpm.value})")
                             }
                         }
                     }
@@ -70,7 +70,8 @@ class MessageTest(private val context: Context) {
                 value = fakeBpmValue,
                 timestamp = Instant.now(),
                 availability = DataTypeAvailability.AVAILABLE,
-                isAccurate = true
+                isAccurate = true,
+                canRecord = true
             )
 
             // emit the fake data point

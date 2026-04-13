@@ -16,6 +16,7 @@
 plugins {
     alias(libs.plugins.com.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -86,6 +87,10 @@ dependencies {
     // Used for permissions
     implementation(libs.accompanist.permissions)
     implementation("androidx.lifecycle:lifecycle-runtime-compose")
+
+    // MQTT and Serialization
+    implementation(libs.hivemq.mqtt.client)
+    implementation(libs.kotlinx.serialization.json)
 
     // Testing
     testImplementation(libs.junit)

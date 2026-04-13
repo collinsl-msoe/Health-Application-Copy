@@ -157,9 +157,11 @@ class HealthServicesRepository(private val context: Context) {
 
         Log.d(TAG, "Registering for data")
         measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, callback)
+        Messaging.sendStatus("measuring_started")
 
         awaitClose {
             Log.d(TAG, "Unregistering for data")
+            Messaging.sendStatus("measuring_stopped")
             runBlocking {
                 measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback).await()
             }
@@ -187,6 +189,10 @@ class HealthServicesRepository(private val context: Context) {
                 val averageBpm = bpmDataManager.dailyAverage
 
                 if (latestBpm != null && averageBpm != null) {
+                    // Publish to MQTT broker for manager portal integration
+                    Messaging.sendHeartRateUpdate(latestBpm.toInt())
+                    Messaging.sendHealthData(heartRate = latestBpm)
+                    
                     if (isHeartRateInAlertRange(latestBpm, averageBpm)) {
                         safetyAlert(latestBpm, averageBpm)
                     }
@@ -224,6 +230,7 @@ class HealthServicesRepository(private val context: Context) {
 
     private fun sendAlert(message: String) {
         alertQueue.add(message)
+        Messaging.sendStatus("alert: $message")
         repositoryScope.launch {
             _alerts.emit(message)
         }
