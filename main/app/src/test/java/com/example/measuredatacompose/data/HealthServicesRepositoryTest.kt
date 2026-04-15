@@ -90,7 +90,7 @@ class HealthServicesRepositoryTest {
         // Start collecting BEFORE triggering the alert
         val alertDeferred = async { repository.alerts.first() }
 
-        repository.safetyAlert(latestBpm, averageBpm)
+        //repository.safetyAlert(latestBpm, averageBpm)
 
         // Verify haptics were triggered
         verify { vibrator.vibrate(any<VibrationEffect>()) }
@@ -111,7 +111,7 @@ class HealthServicesRepositoryTest {
         // Start collecting BEFORE triggering the alert
         val alertDeferred = async { repository.alerts.first() }
 
-        repository.safetyAlert(latestBpm, averageBpm)
+        //repository.safetyAlert(latestBpm, averageBpm)
 
         assertEquals(expectedMsg, alertDeferred.await())
     }

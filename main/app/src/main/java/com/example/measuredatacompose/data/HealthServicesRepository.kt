@@ -37,6 +37,7 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
@@ -68,7 +69,6 @@ class HealthServicesRepository(private val context: Context) {
 
     private val _alerts = MutableSharedFlow<String>(replay = 1)
     val alerts: SharedFlow<String> = _alerts.asSharedFlow()
-
     private val alertQueue = ConcurrentLinkedQueue<String>()
 
     private val _highImpactState = MutableStateFlow(HighImpactState())
@@ -90,11 +90,17 @@ class HealthServicesRepository(private val context: Context) {
 
 
     init {
-        bpmDataManager.reloadHighImpactInfo()
-        _highImpactState.value = HighImpactState(
-            totalDailyDuration = bpmDataManager.totalDailyHIDuration,
-            burstDuration = bpmDataManager.burstHIDuration
-        )
+        repositoryScope.launch {
+            bpmDataManager.reloadDailyRunningCount()
+            bpmDataManager.reloadHighImpactInfo()
+            _highImpactState.value = HighImpactState(
+                totalDailyDuration = bpmDataManager.totalDailyHIDuration,
+                burstDuration = bpmDataManager.burstHIDuration
+            )
+        }
+        repositoryScope.launch(Dispatchers.IO) {
+            refreshHourlyUi()
+        }
     }
 
     suspend fun hasHeartRateCapability(): Boolean {
@@ -158,8 +164,7 @@ class HealthServicesRepository(private val context: Context) {
         awaitClose {
             Log.d(TAG, "Unregistering for data")
             runBlocking {
-                measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback)
-                    .await()
+                measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback).await()
             }
         }
     }
@@ -169,17 +174,20 @@ class HealthServicesRepository(private val context: Context) {
 
                 // Disk I/O handled by BpmDataManager
                 bpmDataManager.writeHeartRateData(bpmEvents)
+                bpmDataManager.trackDailyBPMAverage(bpmEvents)
                 bpmDataManager.trackHighImpactActivity(bpmEvents)
-                bpmDataManager.saveHighImpactInfo()
+
 
                 _highImpactState.value = HighImpactState(
                     totalDailyDuration = bpmDataManager.totalDailyHIDuration,
                     burstDuration = bpmDataManager.burstHIDuration
                 )
 
-                // Alert Logic
+               refreshHourlyUi()
+
+                //Alert Logic
                 val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
-                val averageBpm = bpmDataManager.getDailyBPMAverage()
+                val averageBpm = bpmDataManager.dailyAverage
 
                 if (latestBpm != null && averageBpm != null) {
                     val now = Instant.now()
@@ -205,7 +213,7 @@ class HealthServicesRepository(private val context: Context) {
         }
         .shareIn(
             scope = repositoryScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            started = SharingStarted.WhileSubscribed(0),
             replay = 1
         )
 
@@ -261,6 +269,20 @@ class HealthServicesRepository(private val context: Context) {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error stopping alert sound", e)
+        }
+    }
+
+    //Made this function a cancellable job to prevent ANRs
+    private var refreshJob: Job? = null
+    private fun refreshHourlyUi() {refreshJob?.cancel()
+        refreshJob = repositoryScope.launch {
+            val heartRateData = bpmDataManager.getHeartRateData()
+            _hourlyUi.value = if (heartRateData.isEmpty()) {
+                "No data available"
+            } else {
+                // Your logic here
+                HourlyDataManager(heartRateData.toMutableList()).toString()
+            }
         }
     }
 }

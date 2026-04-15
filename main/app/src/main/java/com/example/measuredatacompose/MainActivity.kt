@@ -6,10 +6,12 @@
 
 package com.example.measuredatacompose
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.example.measuredatacompose.data.HealthServicesRepository
+import com.example.measuredatacompose.data.HeartRateService
 import com.example.measuredatacompose.presentation.MeasureDataApp
 
 /**
