@@ -195,7 +195,7 @@ class HealthServicesRepository(private val context: Context) {
 
                 if (latestBpm != null && averageBpm != null) {
                     val now = Instant.now()
-                    if (isHeartRateInAlertRange(latestBpm, averageBpm)
+                    if (isHeartRateInAlertRange(latestBpm)
                         && (Duration.between(lastSafetyAlertTime, now) < Duration.ofMinutes(2))) {
                         safetyAlert(latestBpm, averageBpm)
                         lastSafetyAlertTime = now

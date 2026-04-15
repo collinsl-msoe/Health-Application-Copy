@@ -111,7 +111,8 @@ fun MeasureDataApp(
                         ) { page ->
                             when (page) {
                                 0 -> SettingsScreen({viewModel.dismissAlert()},
-                                    healthServicesRepository)
+                                    healthServicesRepository,
+                                    isRunning)
                             }
                         }
                     }

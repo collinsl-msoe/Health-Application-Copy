@@ -31,7 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -47,18 +49,17 @@ import com.example.measuredatacompose.data.HeartRateService
 import com.example.measuredatacompose.theme.MeasureDataTheme
 
 @Composable
-fun SettingsScreen(isRunning: Boolean) {
-    val context = LocalContext.current
-
-    @Composable
-fun SettingsScreen(onDismissRequest: () -> Unit,
-                   healthServicesRepository: HealthServicesRepository
+fun SettingsScreen(
+    onDismissRequest: () -> Unit,
+    healthServicesRepository: HealthServicesRepository,
+    isRunning: Boolean
 ) {
-    var ageSet by remember {mutableStateOf(false)}
-    var manualSet by remember {mutableStateOf(false)}
-    var input by remember {mutableStateOf("") }
-    var tempLowerBound by remember {mutableStateOf( "")}
-    var tempUpperBound by remember {mutableStateOf( "")}
+    val context = LocalContext.current
+    var ageSet by remember { mutableStateOf(false) }
+    var manualSet by remember { mutableStateOf(false) }
+    var input by remember { mutableStateOf("") }
+    var tempLowerBound by remember { mutableStateOf("") }
+    var tempUpperBound by remember { mutableStateOf("") }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -101,123 +102,129 @@ fun SettingsScreen(onDismissRequest: () -> Unit,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-
-            Button(onClick = {ageSet = true}) {
+            Button(onClick = { ageSet = true }) {
                 Text(
-                    "Age"
+                   "Age"
                 )
             }
-
-            Button(onClick = {manualSet = true}) {
+            Button(onClick = { manualSet = true }) {
                 Text(
                     "Manual"
+                    )
+                }
+            }
+
+
+        }
+        //The popup for the age setting of the lower and upper alert bounds.
+        Dialog(
+            visible = ageSet,
+            onDismissRequest = onDismissRequest
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Age: $input"
+                )
+                //Numpad simplified to close after only one input
+                Numpad(
+                    onNumberClick = { if (input.length < 3) input += it.toString() },
+                    onDelete = { input = input.dropLast(1) },
+                    onEnter = {
+                        if (input.toInt() <= 100) {
+                            healthServicesRepository.setAlertBounds(input.toInt())
+                        }
+                        ageSet = false
+                        input = ""
+                    }
                 )
             }
         }
+        //The popup that allows for the manual setting of the lower and upper alert bounds
+        Dialog(visible = manualSet, onDismissRequest = onDismissRequest) {
 
-
-    }
-    //The popup for the age setting of the lower and upper alert bounds.
-    Dialog(
-        visible = ageSet,
-        onDismissRequest = onDismissRequest) {
-        Column (modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = "Age: $input"
-        )
-            //Numpad simplified to close after only one input
-        Numpad(
-            onNumberClick = { if (input.length < 3)input += it.toString() },
-            onDelete = { input = input.dropLast(1) },
-            onEnter = {
-                if (input.toInt() <= 100) {
-                    healthServicesRepository.setAlertBounds(input.toInt())
-                }
-                ageSet = false
-                input = ""
-                }
-            )
-        }
-    }
-    //The popup that allows for the manual setting of the lower and upper alert bounds
-    Dialog(visible = manualSet, onDismissRequest = onDismissRequest) {
-
-        Column (modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            //Displays the thus-far entered bounds and the current input from the user
-            Text(
-                text = "L: $tempLowerBound, U: $tempUpperBound, Input: $input",
-                fontSize = 2.em
-            )
-            //Numpad modified to allow for two inputs in succession
-            Numpad(
-                onNumberClick = { if (input.length < 3)input += it.toString() },
-                onDelete = { input = input.dropLast(1) },
-                onEnter = {
-                    if (tempLowerBound.isEmpty()) {
-                        tempLowerBound = input
-                        input = ""
-                    } else {
-                        tempUpperBound = input
-                        healthServicesRepository.setAlertBounds(tempLowerBound.toDouble(), tempUpperBound.toDouble())
-                        input = ""
-                        manualSet = false
-                        tempLowerBound = ""
-                        tempUpperBound = ""
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                //Displays the thus-far entered bounds and the current input from the user
+                Text(
+                    text = "L: $tempLowerBound, U: $tempUpperBound, Input: $input",
+                    fontSize = 2.em
+                )
+                //Numpad modified to allow for two inputs in succession
+                Numpad(
+                    onNumberClick = { if (input.length < 3) input += it.toString() },
+                    onDelete = { input = input.dropLast(1) },
+                    onEnter = {
+                        if (tempLowerBound.isEmpty()) {
+                            tempLowerBound = input
+                            input = ""
+                        } else {
+                            tempUpperBound = input
+                            healthServicesRepository.setAlertBounds(
+                                tempLowerBound.toDouble(),
+                                tempUpperBound.toDouble()
+                            )
+                            input = ""
+                            manualSet = false
+                            tempLowerBound = ""
+                            tempUpperBound = ""
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
-}
-//Modifiable Numpad that can be implemented using 3 functions, onNumberClick, onDelete,
-//and onEnter.
-@Composable
-fun Numpad(
-    onNumberClick: (Int) -> Unit,
-    onDelete: () -> Unit,
-    onEnter: () -> Unit
-) {
-    val numbers = listOf(
-        listOf(1,2,3),
-        listOf(4,5,6),
-        listOf(7,8,9),
-        listOf(-1,0,-2) // -1 = delete, -2 = enter
-    )
 
-    Column {
-        numbers.forEach { row ->
-            Row {
-                row.forEach { num ->
-                    Button(
-                        onClick = {
-                            when (num) {
-                                -1 -> onDelete()
-                                -2 -> onEnter()
-                                else -> onNumberClick(num)
-                            }
-                        },
-                        modifier = Modifier
-                            .size(35.dp,35.dp),
-                    ) {
-                        Text(
-                            text = when (num) {
-                                -1 -> "⌫"
-                                -2 -> "↵"
-                                else -> num.toString()
+    //Modifiable Numpad that can be implemented using 3 functions, onNumberClick, onDelete,
+    //and onEnter.
+    @Composable
+    fun Numpad(
+        onNumberClick: (Int) -> Unit,
+        onDelete: () -> Unit,
+        onEnter: () -> Unit
+    ) {
+        val numbers = listOf(
+            listOf(1, 2, 3),
+            listOf(4, 5, 6),
+            listOf(7, 8, 9),
+            listOf(-1, 0, -2) // -1 = delete, -2 = enter
+        )
+
+        Column {
+            numbers.forEach { row ->
+                Row {
+                    row.forEach { num ->
+                        Button(
+                            onClick = {
+                                when (num) {
+                                    -1 -> onDelete()
+                                    -2 -> onEnter()
+                                    else -> onNumberClick(num)
+                                }
                             },
-                            textAlign = TextAlign.Center
-                        )
+                            modifier = Modifier
+                                .size(35.dp, 35.dp),
+                        ) {
+                            Text(
+                                text = when (num) {
+                                    -1 -> "⌫"
+                                    -2 -> "↵"
+                                    else -> num.toString()
+                                },
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
         }
     }
-}
-
 /*
 @Preview(
     device = WearDevices.SMALL_ROUND,
