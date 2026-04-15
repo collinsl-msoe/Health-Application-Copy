@@ -85,13 +85,8 @@ fun SettingsScreen(
                 text = "Background Data Collection"
             )
         }
-        Icon(
-            imageVector = Icons.Default.Settings,
-            contentDescription = "screen 1",
-            tint = Color.White,
-        )
         Text(
-            text = "Select Age or Manual HR Zone Configuration",
+            text = "HR Zone Configuration",
             textAlign = TextAlign.Center,
         )
         //Row containing buttons to select age or manual setting of the bounds
