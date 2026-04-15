@@ -77,6 +77,10 @@ class HealthServicesRepository(private val context: Context) {
     private val _hourlyUi = MutableStateFlow("No data available")
     val hourlyUi: StateFlow<String> = _hourlyUi.asStateFlow()
 
+    //Creates basic bounds for the alerts that can be changed by the user
+    var alertUpperBound = 180.0
+    var alertLowerBound = 60.0
+
     init {
         bpmDataManager.reloadHighImpactInfo()
         _highImpactState.value = HighImpactState(
@@ -178,7 +182,7 @@ class HealthServicesRepository(private val context: Context) {
                 val averageBpm = bpmDataManager.getDailyBPMAverage()
 
                 if (latestBpm != null && averageBpm != null) {
-                    if (isHeartRateInAlertRange(latestBpm, averageBpm)) {
+                    if (isHeartRateInAlertRange(latestBpm)) {
                         safetyAlert(latestBpm, averageBpm)
                     }
                 }
@@ -200,10 +204,23 @@ class HealthServicesRepository(private val context: Context) {
      */
     fun heartRateMeasureFlow(): Flow<MeasureMessage> = _heartRateMeasureFlow
 
-    fun isHeartRateInAlertRange(latest: Double, average: Double): Boolean {
-        // TODO unmock this in the future, this is just for show/display purposes
-        val diff = abs(latest - 60.0)
-        return diff >= 20.0
+    fun isHeartRateInAlertRange(latest: Double): Boolean {
+        return latest !in alertLowerBound..alertUpperBound
+    }
+
+    //Uses inputted range to set the alert bounds
+    fun setAlertBounds(lower: Double, upper: Double): Unit {
+        alertLowerBound = lower
+        alertUpperBound = upper
+    }
+    //Uses general age formula to set alert bounds
+    fun setAlertBounds(age: Int): Unit {
+        alertUpperBound = 220.0 - age
+        alertLowerBound = if (age >= 13){
+            60.0
+        } else {
+            75.0
+        }
     }
 
     fun safetyAlert(latest: Double, average: Double) {
