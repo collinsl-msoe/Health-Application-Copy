@@ -77,6 +77,18 @@ class HealthServicesRepository(private val context: Context) {
     private var lastSafetyAlertTime: Instant = Instant.EPOCH
     private var highImpactAlertSent = false
 
+    private val _hourlyUi = MutableStateFlow("No data available")
+    val hourlyUi: StateFlow<String> = _hourlyUi.asStateFlow()
+
+    private val _isServiceRunning = MutableStateFlow(false)
+    val isServiceRunning: StateFlow<Boolean> = _isServiceRunning.asStateFlow()
+
+    //Changes the service running state
+    fun setServiceRunning(running: Boolean) {
+        _isServiceRunning.value = running
+    }
+
+
     init {
         bpmDataManager.reloadHighImpactInfo()
         _highImpactState.value = HighImpactState(
@@ -170,12 +182,16 @@ class HealthServicesRepository(private val context: Context) {
                 val averageBpm = bpmDataManager.getDailyBPMAverage()
 
                 if (latestBpm != null && averageBpm != null) {
-                    if (isHeartRateInAlertRange(latestBpm, averageBpm)) {
+                    val now = Instant.now()
+                    if (isHeartRateInAlertRange(latestBpm, averageBpm)
+                        && (Duration.between(lastSafetyAlertTime, now) < Duration.ofMinutes(2))) {
                         safetyAlert(latestBpm, averageBpm)
+                        lastSafetyAlertTime = now
                     }
                 }
 
                 // High Impact Activity Threshold Alert
+                // this prevents us from sending a stream of the same alert to the manager portal
                 if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
                     if (!highImpactAlertSent) {
                         sendAlert("High Impact Activity detected!")
@@ -205,11 +221,6 @@ class HealthServicesRepository(private val context: Context) {
     }
 
     fun safetyAlert(latest: Double, average: Double) {
-        val now = Instant.now()
-        if (Duration.between(lastSafetyAlertTime, now) < Duration.ofMinutes(2)) {
-            return
-        }
-        lastSafetyAlertTime = now
 
         val type = if (latest > average) "High" else "Low"
         val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
