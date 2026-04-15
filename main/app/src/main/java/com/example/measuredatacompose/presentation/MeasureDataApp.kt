@@ -15,33 +15,29 @@
  */
 package com.example.measuredatacompose.presentation
 
-import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.VerticalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.AppScaffold
-import com.example.measuredatacompose.PERMISSIONS
+import com.example.measuredatacompose.PERMISSION
 import com.example.measuredatacompose.data.HealthServicesRepository
-import com.example.measuredatacompose.data.HeartRateService
 import com.example.measuredatacompose.theme.MeasureDataTheme
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberPermissionState
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun MeasureDataApp(
     healthServicesRepository: HealthServicesRepository,
 ) {
-    val context = LocalContext.current
     MeasureDataTheme {
         AppScaffold(
             modifier = Modifier.fillMaxSize(),
@@ -51,30 +47,21 @@ fun MeasureDataApp(
                     healthServicesRepository = healthServicesRepository,
                 ),
             )
-
-            val heartRateMessage by viewModel.heartRateMessage.collectAsStateWithLifecycle()
             val hr by viewModel.hr
             val availability by viewModel.availability
             val uiState by viewModel.uiState
-            val isRunning by healthServicesRepository.isServiceRunning.collectAsState()
             val alertMessage by viewModel.alertMessage
-            val dailyAverage by viewModel.dailyAverage
+            // Observe high impact state to make stats reactive
             val highImpactState by viewModel.highImpactState.collectAsState()
-            val hourlyUi by viewModel.hourlyUi.collectAsState()
 
-            val permissionState = rememberMultiplePermissionsState(
-                permissions = PERMISSIONS,
+            val permissionState = rememberPermissionState(
+                permission = PERMISSION,
             )
 
-            LaunchedEffect(permissionState.allPermissionsGranted) {
-                if (permissionState.allPermissionsGranted) {
-                    // Only start if not already running (optional, but good for consistency)
-                    if (!healthServicesRepository.isServiceRunning.value) {
-                        val intent = Intent(context, HeartRateService::class.java)
-                        context.startForegroundService(intent)
-                    }
-                } else {
-                    permissionState.launchMultiplePermissionRequest()
+            // Automatically request permission on startup.
+            LaunchedEffect(permissionState.status) {
+                if (!permissionState.status.isGranted) {
+                    permissionState.launchPermissionRequest()
                 }
             }
 
@@ -87,13 +74,12 @@ fun MeasureDataApp(
                 ) { page ->
                     when (page) {
                         0 -> HorizontalPager(
-                            state = rememberPagerState(pageCount = { 3 }),
+                            state = rememberPagerState(pageCount = { 2 }),
                             modifier = Modifier.fillMaxSize()
                         ) { page2 ->
                             when (page2) {
                                 0 -> MeasureDataScreen(
                                     hr = hr,
-                                    dailyAverage = dailyAverage,
                                     availability = availability,
                                     alertMessage = alertMessage,
                                     onDismissAlert = { viewModel.dismissAlert() }
@@ -102,7 +88,6 @@ fun MeasureDataApp(
                                     totalDailyHIDuration = highImpactState.totalDailyDuration.toString(),
                                     burstHIDuration = highImpactState.burstDuration.toString()
                                 )
-                                2 -> HourlyDataScreen(hourlyUi)
                             }
                         }
                         1 -> HorizontalPager(
@@ -110,7 +95,7 @@ fun MeasureDataApp(
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
-                                0 -> SettingsScreen(isRunning)
+                                0 -> SettingsScreen()
                             }
                         }
                     }

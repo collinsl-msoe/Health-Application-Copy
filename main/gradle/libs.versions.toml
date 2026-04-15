@@ -20,6 +20,8 @@ runtime = "1.8.1"
 mockk = "1.13.12"
 kotlinx-coroutines = "1.9.0"
 androidx-test-ext-junit = "1.2.1"
+material3 = "1.4.0"
+play-services-fitness = "21.3.0"
 
 [libraries]
 accompanist-permissions = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanist-permissions" }
@@ -42,6 +44,8 @@ androidx-runtime = { group = "androidx.compose.runtime", name = "runtime", versi
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
+androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
+play-services-fitness = { group = "com.google.android.gms", name = "play-services-fitness", version.ref = "play-services-fitness" }
 
 [plugins]
 com-android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }
