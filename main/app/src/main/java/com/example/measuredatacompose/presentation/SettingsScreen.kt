@@ -15,6 +15,7 @@
  */
 package com.example.measuredatacompose.presentation
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,8 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -39,12 +39,18 @@ import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.CheckboxButton
 import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.data.HealthServicesRepository
+import com.example.measuredatacompose.data.HeartRateService
 import com.example.measuredatacompose.theme.MeasureDataTheme
 
 @Composable
+fun SettingsScreen(isRunning: Boolean) {
+    val context = LocalContext.current
+
+    @Composable
 fun SettingsScreen(onDismissRequest: () -> Unit,
                    healthServicesRepository: HealthServicesRepository
 ) {
@@ -60,6 +66,24 @@ fun SettingsScreen(onDismissRequest: () -> Unit,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        //Users can turn the background service on or off by checking this checkbox
+        CheckboxButton(
+            checked = isRunning,
+            onCheckedChange = {
+                val intent = Intent(context, HeartRateService::class.java).apply {
+                    if (isRunning) {
+                        action = HeartRateService.ACTION_STOP_SERVICE
+                    } else {
+                        action = Intent.ACTION_RUN
+                    }
+                }
+                context.startService(intent)
+            }
+        ) {
+            Text(
+                text = "Background Data Collection"
+            )
+        }
         Icon(
             imageVector = Icons.Default.Settings,
             contentDescription = "screen 1",

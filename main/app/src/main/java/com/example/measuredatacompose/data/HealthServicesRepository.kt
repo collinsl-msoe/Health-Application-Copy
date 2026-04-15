@@ -37,6 +37,7 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
@@ -68,25 +69,39 @@ class HealthServicesRepository(private val context: Context) {
 
     private val _alerts = MutableSharedFlow<String>(replay = 1)
     val alerts: SharedFlow<String> = _alerts.asSharedFlow()
-
     private val alertQueue = ConcurrentLinkedQueue<String>()
 
     private val _highImpactState = MutableStateFlow(HighImpactState())
     val highImpactState: StateFlow<HighImpactState> = _highImpactState.asStateFlow()
 
+    private var lastSafetyAlertTime: Instant = Instant.EPOCH
+    private var highImpactAlertSent = false
+
     private val _hourlyUi = MutableStateFlow("No data available")
     val hourlyUi: StateFlow<String> = _hourlyUi.asStateFlow()
+
+    private val _isServiceRunning = MutableStateFlow(false)
+    val isServiceRunning: StateFlow<Boolean> = _isServiceRunning.asStateFlow()
+
+    //Changes the service running state
+    fun setServiceRunning(running: Boolean) {
+        _isServiceRunning.value = running
+    }
+
 
     //Creates basic bounds for the alerts that can be changed by the user
     var alertUpperBound = 180.0
     var alertLowerBound = 60.0
 
     init {
-        bpmDataManager.reloadHighImpactInfo()
-        _highImpactState.value = HighImpactState(
-            totalDailyDuration = bpmDataManager.totalDailyHIDuration,
-            burstDuration = bpmDataManager.burstHIDuration
-        )
+        repositoryScope.launch {
+            bpmDataManager.reloadDailyRunningCount()
+            bpmDataManager.reloadHighImpactInfo()
+            _highImpactState.value = HighImpactState(
+                totalDailyDuration = bpmDataManager.totalDailyHIDuration,
+                burstDuration = bpmDataManager.burstHIDuration
+            )
+        }
         repositoryScope.launch(Dispatchers.IO) {
             refreshHourlyUi()
         }
@@ -141,7 +156,6 @@ class HealthServicesRepository(private val context: Context) {
                         canRecord = MeasureDataViewModel.CanRecord.get()
                     )
                 }
-                mp.start()
                 if (bpmEvents.isNotEmpty()) {
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                 }
@@ -154,8 +168,7 @@ class HealthServicesRepository(private val context: Context) {
         awaitClose {
             Log.d(TAG, "Unregistering for data")
             runBlocking {
-                measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback)
-                    .await()
+                measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback).await()
             }
         }
     }
@@ -165,37 +178,46 @@ class HealthServicesRepository(private val context: Context) {
 
                 // Disk I/O handled by BpmDataManager
                 bpmDataManager.writeHeartRateData(bpmEvents)
+                bpmDataManager.trackDailyBPMAverage(bpmEvents)
                 bpmDataManager.trackHighImpactActivity(bpmEvents)
-                bpmDataManager.saveHighImpactInfo()
+
 
                 _highImpactState.value = HighImpactState(
                     totalDailyDuration = bpmDataManager.totalDailyHIDuration,
                     burstDuration = bpmDataManager.burstHIDuration
                 )
 
-                repositoryScope.launch(Dispatchers.IO) {
-                    refreshHourlyUi()
-                }
+               refreshHourlyUi()
 
-                // Alert Logic
+                //Alert Logic
                 val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
-                val averageBpm = bpmDataManager.getDailyBPMAverage()
+                val averageBpm = bpmDataManager.dailyAverage
 
                 if (latestBpm != null && averageBpm != null) {
-                    if (isHeartRateInAlertRange(latestBpm)) {
+                    val now = Instant.now()
+                    if (isHeartRateInAlertRange(latestBpm, averageBpm)
+                        && (Duration.between(lastSafetyAlertTime, now) < Duration.ofMinutes(2))) {
                         safetyAlert(latestBpm, averageBpm)
+                        lastSafetyAlertTime = now
                     }
                 }
 
                 // High Impact Activity Threshold Alert
+                // this prevents us from sending a stream of the same alert to the manager portal
                 if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
-                    sendAlert("High Impact Activity detected for over 30s!")
+                    if (!highImpactAlertSent) {
+                        sendAlert("High Impact Activity detected!")
+                        triggerAlertSideEffects()
+                        highImpactAlertSent = true
+                    }
+                } else if (bpmDataManager.burstHIDuration == Duration.ZERO) {
+                    highImpactAlertSent = false
                 }
             }
         }
         .shareIn(
             scope = repositoryScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            started = SharingStarted.WhileSubscribed(0),
             replay = 1
         )
 
@@ -224,10 +246,11 @@ class HealthServicesRepository(private val context: Context) {
     }
 
     fun safetyAlert(latest: Double, average: Double) {
+
         val type = if (latest > average) "High" else "Low"
         val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
         sendAlert(message)
-        triggerHaptics()
+        triggerAlertSideEffects()
     }
 
     private fun sendAlert(message: String) {
@@ -245,17 +268,38 @@ class HealthServicesRepository(private val context: Context) {
         return items
     }
 
-    private fun triggerHaptics() {
+    private fun triggerAlertSideEffects() {
         val vibrator = context.getSystemService(Vibrator::class.java)
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
+        try {
+            mp?.start()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error playing alert sound", e)
+        }
     }
 
-    private fun refreshHourlyUi() {
-        val heartRateData = bpmDataManager.getHeartRateData()
-        _hourlyUi.value = if (heartRateData.isEmpty()) {
-            "No data available"
-        } else {
-            HourlyDataManager(heartRateData.toMutableList()).toString()
+    fun stopAlertSound() {
+        try {
+            if (mp?.isPlaying == true) {
+                mp.pause()
+                mp.seekTo(0)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error stopping alert sound", e)
+        }
+    }
+
+    //Made this function a cancellable job to prevent ANRs
+    private var refreshJob: Job? = null
+    private fun refreshHourlyUi() {refreshJob?.cancel()
+        refreshJob = repositoryScope.launch {
+            val heartRateData = bpmDataManager.getHeartRateData()
+            _hourlyUi.value = if (heartRateData.isEmpty()) {
+                "No data available"
+            } else {
+                // Your logic here
+                HourlyDataManager(heartRateData.toMutableList()).toString()
+            }
         }
     }
 }
