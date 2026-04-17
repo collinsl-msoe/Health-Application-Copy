@@ -86,7 +86,7 @@ fun SettingsScreen(
             )
         }
         Text(
-            text = "HR Zone Configuration",
+            text = "HR Zone Configuration\nL: $tempLowerBound U:$tempUpperBound",
             textAlign = TextAlign.Center,
         )
         //Row containing buttons to select age or manual setting of the bounds
@@ -167,8 +167,6 @@ fun SettingsScreen(
                             )
                             input = ""
                             manualSet = false
-                            tempLowerBound = ""
-                            tempUpperBound = ""
                         }
                     }
                 )

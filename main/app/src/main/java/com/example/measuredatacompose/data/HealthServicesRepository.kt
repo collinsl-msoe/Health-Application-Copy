@@ -196,7 +196,7 @@ class HealthServicesRepository(private val context: Context) {
                 if (latestBpm != null && averageBpm != null) {
                     val now = Instant.now()
                     if (isHeartRateInAlertRange(latestBpm)
-                        && (Duration.between(lastSafetyAlertTime, now) < Duration.ofMinutes(2))) {
+                        && (Duration.between(lastSafetyAlertTime, now) > Duration.ofMinutes(2))) {
                         safetyAlert(latestBpm, averageBpm)
                         lastSafetyAlertTime = now
                     }
@@ -235,6 +235,7 @@ class HealthServicesRepository(private val context: Context) {
         alertLowerBound = lower
         alertUpperBound = upper
     }
+
     //Uses general age formula to set alert bounds
     fun setAlertBounds(age: Int): Unit {
         alertUpperBound = 220.0 - age
