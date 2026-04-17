@@ -86,6 +86,8 @@ dependencies {
     // Used for permissions
     implementation(libs.accompanist.permissions)
     implementation("androidx.lifecycle:lifecycle-runtime-compose")
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.ui.text)
 
     // Testing
     testImplementation(libs.junit)
