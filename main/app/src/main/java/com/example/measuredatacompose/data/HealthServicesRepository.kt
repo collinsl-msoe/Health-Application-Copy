@@ -89,6 +89,10 @@ class HealthServicesRepository(private val context: Context) {
     }
 
 
+    //Creates basic bounds for the alerts that can be changed by the user
+    var alertUpperBound = 180.0
+    var alertLowerBound = 60.0
+
     init {
         repositoryScope.launch {
             bpmDataManager.reloadDailyRunningCount()
@@ -191,8 +195,8 @@ class HealthServicesRepository(private val context: Context) {
 
                 if (latestBpm != null && averageBpm != null) {
                     val now = Instant.now()
-                    if (isHeartRateInAlertRange(latestBpm, averageBpm)
-                        && (Duration.between(lastSafetyAlertTime, now) < Duration.ofMinutes(2))) {
+                    if (isHeartRateInAlertRange(latestBpm)
+                        && (Duration.between(lastSafetyAlertTime, now) > Duration.ofMinutes(2))) {
                         safetyAlert(latestBpm, averageBpm)
                         lastSafetyAlertTime = now
                     }
@@ -222,10 +226,24 @@ class HealthServicesRepository(private val context: Context) {
      */
     fun heartRateMeasureFlow(): Flow<MeasureMessage> = _heartRateMeasureFlow
 
-    fun isHeartRateInAlertRange(latest: Double, average: Double): Boolean {
-        // TODO unmock this in the future, this is just for show/display purposes
-        val diff = abs(latest - 60.0)
-        return diff >= 30.0
+    fun isHeartRateInAlertRange(latest: Double): Boolean {
+        return latest !in alertLowerBound..alertUpperBound
+    }
+
+    //Uses inputted range to set the alert bounds
+    fun setAlertBounds(lower: Double, upper: Double): Unit {
+        alertLowerBound = lower
+        alertUpperBound = upper
+    }
+
+    //Uses general age formula to set alert bounds
+    fun setAlertBounds(age: Int): Unit {
+        alertUpperBound = 220.0 - age
+        alertLowerBound = if (age >= 13){
+            60.0
+        } else {
+            75.0
+        }
     }
 
     fun safetyAlert(latest: Double, average: Double) {

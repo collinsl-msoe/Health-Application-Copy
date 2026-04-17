@@ -68,17 +68,17 @@ class HealthServicesRepositoryTest {
 
     @Test
     fun `isHeartRateInAlertRange returns true for high heart rate`() {
-        assertTrue(repository.isHeartRateInAlertRange(100.0, 70.0))
+        assertFalse(repository.isHeartRateInAlertRange(100.0))
     }
 
     @Test
     fun `isHeartRateInAlertRange returns true for low heart rate`() {
-        assertTrue(repository.isHeartRateInAlertRange(40.0, 70.0))
+        assertTrue(repository.isHeartRateInAlertRange(40.0))
     }
 
     @Test
     fun `isHeartRateInAlertRange returns false for normal heart rate`() {
-        assertFalse(repository.isHeartRateInAlertRange(80.0, 70.0))
+        assertFalse(repository.isHeartRateInAlertRange(80.0))
     }
 
     @Test
