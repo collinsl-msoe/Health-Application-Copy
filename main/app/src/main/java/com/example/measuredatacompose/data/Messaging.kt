@@ -34,10 +34,9 @@ object Messaging {
     private var connectivityManager: ConnectivityManager? = null
 
     // Unique identifier for this watch
-    private var watchId: String = "watch-001" //TODO this will need to be changed
-    
-    // Default broker address - 10.0.2.2 is the host machine when running in Android Emulator
-    private const val DEFAULT_BROKER = "10.0.2.2" 
+    private var watchId: String = "watch-01" //TODO this will need to be changed
+
+    private const val DEFAULT_BROKER = "127.0.0.1"
     private const val DEFAULT_PORT = 1883
 
     private val _incomingCommands = MutableSharedFlow<String>(extraBufferCapacity = 10)

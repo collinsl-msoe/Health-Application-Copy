@@ -187,7 +187,7 @@ class HealthServicesRepository(private val context: Context) {
                     burstDuration = bpmDataManager.burstHIDuration
                 )
 
-               refreshHourlyUi()
+                refreshHourlyUi()
 
                 //Alert Logic
                 val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
@@ -198,7 +198,6 @@ class HealthServicesRepository(private val context: Context) {
                     Messaging.sendHeartRateUpdate(latestBpm.toInt())
                     Messaging.sendHealthData(heartRate = latestBpm)
 
-                    if (isHeartRateInAlertRange(latestBpm, averageBpm)) {
                     val now = Instant.now()
                     if (isHeartRateInAlertRange(latestBpm)
                         && (Duration.between(lastSafetyAlertTime, now) > Duration.ofMinutes(2))) {
@@ -236,15 +235,15 @@ class HealthServicesRepository(private val context: Context) {
     }
 
     //Uses inputted range to set the alert bounds
-    fun setAlertBounds(lower: Double, upper: Double): Unit {
+    fun setAlertBounds(lower: Double, upper: Double) {
         alertLowerBound = lower
         alertUpperBound = upper
     }
 
     //Uses general age formula to set alert bounds
-    fun setAlertBounds(age: Int): Unit {
+    fun setAlertBounds(age: Int) {
         alertUpperBound = 220.0 - age
-        alertLowerBound = if (age >= 13){
+        alertLowerBound = if (age >= 13) {
             60.0
         } else {
             75.0
@@ -252,7 +251,6 @@ class HealthServicesRepository(private val context: Context) {
     }
 
     fun safetyAlert(latest: Double, average: Double) {
-
         val type = if (latest > average) "High" else "Low"
         val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
         sendAlert(message)
@@ -298,13 +296,13 @@ class HealthServicesRepository(private val context: Context) {
 
     //Made this function a cancellable job to prevent ANRs
     private var refreshJob: Job? = null
-    private fun refreshHourlyUi() {refreshJob?.cancel()
+    private fun refreshHourlyUi() {
+        refreshJob?.cancel()
         refreshJob = repositoryScope.launch {
             val heartRateData = bpmDataManager.getHeartRateData()
             _hourlyUi.value = if (heartRateData.isEmpty()) {
                 "No data available"
             } else {
-                // Your logic here
                 HourlyDataManager(heartRateData.toMutableList()).toString()
             }
         }
