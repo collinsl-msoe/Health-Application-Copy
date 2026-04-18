@@ -192,13 +192,17 @@ object Messaging {
             ?.send()
     }
 
-    fun sendHealthData(heartRate: Double?, steps: Int? = null, readiness: Int? = null) {
+    /**
+     * Sends health telemetry data to the manager portal.
+     * @param timestamp optional override for the measurement time.
+     */
+    fun sendHealthData(heartRate: Double?, steps: Int? = null, readiness: Int? = null, timestamp: Long? = null) {
         val payload = HealthDataPayload(
             watchId = watchId,
             heartRate = heartRate,
             steps = steps,
             readiness = readiness,
-            timestamp = System.currentTimeMillis()
+            timestamp = timestamp ?: System.currentTimeMillis()
         )
         
         val envelope = MqttEnvelope(

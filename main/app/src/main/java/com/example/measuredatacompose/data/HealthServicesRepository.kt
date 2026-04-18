@@ -188,13 +188,17 @@ class HealthServicesRepository(private val context: Context) {
                 refreshHourlyUi()
 
                 //Alert Logic
-                val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
+                val latestBpmPoint = bpmEvents.lastOrNull { it.isAccurate }
+                val latestBpm = latestBpmPoint?.value
                 val averageBpm = bpmDataManager.dailyAverage
 
                 if (latestBpm != null && averageBpm != null) {
                     // Publish to MQTT broker for manager portal integration
                     Messaging.sendHeartRateUpdate(latestBpm.toInt())
-                    Messaging.sendHealthData(heartRate = latestBpm)
+                    Messaging.sendHealthData(
+                        heartRate = latestBpm, 
+                        timestamp = latestBpmPoint?.timestamp?.toEpochMilli()
+                    )
 
                     val now = Instant.now()
                     if (isHeartRateInAlertRange(latestBpm)
