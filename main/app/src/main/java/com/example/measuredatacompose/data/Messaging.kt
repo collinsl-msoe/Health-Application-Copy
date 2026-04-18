@@ -63,6 +63,7 @@ object Messaging {
         }
     }
 
+    // This is for checking to see if the device is an emulator or not so we can set the correct IP
     private fun isEmulator(): Boolean {
         return (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
                 || Build.FINGERPRINT.startsWith("generic")
