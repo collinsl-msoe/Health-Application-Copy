@@ -31,7 +31,6 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
-import com.example.measuredatacompose.presentation.MeasureDataViewModel
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -54,7 +53,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlin.math.abs
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -153,7 +151,7 @@ class HealthServicesRepository(private val context: Context) {
                         timestamp = Instant.ofEpochMilli(bootTime + it.timeDurationFromBoot.toMillis()),
                         availability = currentAvailability,
                         isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE,
-                        canRecord = MeasureDataViewModel.CanRecord.get()
+                        canRecord = RecordingConfig.get()
                     )
                 }
                 if (bpmEvents.isNotEmpty()) {
@@ -317,4 +315,15 @@ data class HighImpactState(
 sealed class MeasureMessage {
     class MeasureAvailability(val availability: DataTypeAvailability) : MeasureMessage()
     class MeasureData(val data: List<Bpm>) : MeasureMessage()
+}
+
+/**
+ * Global configuration for recording data.
+ * This is moved out of the ViewModel to avoid ExceptionInInitializerError 
+ * when accessed from background threads.
+ */
+object RecordingConfig {
+    private var canRecord: Boolean = false
+    fun get(): Boolean = canRecord
+    fun set(value: Boolean) { canRecord = value }
 }

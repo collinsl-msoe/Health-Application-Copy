@@ -93,6 +93,7 @@ dependencies {
     // MQTT and Serialization
     implementation(libs.hivemq.mqtt.client)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.slf4j.android)
 
     // Testing
     testImplementation(libs.junit)
