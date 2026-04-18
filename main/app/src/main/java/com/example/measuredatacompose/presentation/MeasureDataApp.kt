@@ -110,7 +110,9 @@ fun MeasureDataApp(
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
-                                0 -> SettingsScreen(isRunning)
+                                0 -> SettingsScreen({viewModel.dismissAlert()},
+                                    healthServicesRepository,
+                                    isRunning)
                             }
                         }
                     }

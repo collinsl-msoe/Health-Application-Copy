@@ -74,6 +74,9 @@ class HealthServicesRepository(private val context: Context) {
     private val _highImpactState = MutableStateFlow(HighImpactState())
     val highImpactState: StateFlow<HighImpactState> = _highImpactState.asStateFlow()
 
+    private var lastSafetyAlertTime: Instant = Instant.EPOCH
+    private var highImpactAlertSent = false
+
     private val _hourlyUi = MutableStateFlow("No data available")
     val hourlyUi: StateFlow<String> = _hourlyUi.asStateFlow()
 
@@ -84,6 +87,11 @@ class HealthServicesRepository(private val context: Context) {
     fun setServiceRunning(running: Boolean) {
         _isServiceRunning.value = running
     }
+
+
+    //Creates basic bounds for the alerts that can be changed by the user
+    var alertUpperBound = 180.0
+    var alertLowerBound = 60.0
 
     init {
         repositoryScope.launch {
@@ -148,7 +156,6 @@ class HealthServicesRepository(private val context: Context) {
                         canRecord = MeasureDataViewModel.CanRecord.get()
                     )
                 }
-                mp.start()
                 if (bpmEvents.isNotEmpty()) {
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                 }
@@ -157,11 +164,9 @@ class HealthServicesRepository(private val context: Context) {
 
         Log.d(TAG, "Registering for data")
         measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, callback)
-        Messaging.sendStatus("measuring_started")
 
         awaitClose {
             Log.d(TAG, "Unregistering for data")
-            Messaging.sendStatus("measuring_stopped")
             runBlocking {
                 measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback).await()
             }
@@ -192,15 +197,26 @@ class HealthServicesRepository(private val context: Context) {
                     // Publish to MQTT broker for manager portal integration
                     Messaging.sendHeartRateUpdate(latestBpm.toInt())
                     Messaging.sendHealthData(heartRate = latestBpm)
-                    
+
                     if (isHeartRateInAlertRange(latestBpm, averageBpm)) {
+                    val now = Instant.now()
+                    if (isHeartRateInAlertRange(latestBpm)
+                        && (Duration.between(lastSafetyAlertTime, now) > Duration.ofMinutes(2))) {
                         safetyAlert(latestBpm, averageBpm)
+                        lastSafetyAlertTime = now
                     }
                 }
 
                 // High Impact Activity Threshold Alert
+                // this prevents us from sending a stream of the same alert to the manager portal
                 if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
-                    sendAlert("High Impact Activity detected for over 30s!")
+                    if (!highImpactAlertSent) {
+                        sendAlert("High Impact Activity detected!")
+                        triggerAlertSideEffects()
+                        highImpactAlertSent = true
+                    }
+                } else if (bpmDataManager.burstHIDuration == Duration.ZERO) {
+                    highImpactAlertSent = false
                 }
             }
         }
@@ -215,17 +231,32 @@ class HealthServicesRepository(private val context: Context) {
      */
     fun heartRateMeasureFlow(): Flow<MeasureMessage> = _heartRateMeasureFlow
 
-    fun isHeartRateInAlertRange(latest: Double, average: Double): Boolean {
-        // TODO unmock this in the future, this is just for show/display purposes
-        val diff = abs(latest - 60.0)
-        return diff >= 20.0
+    fun isHeartRateInAlertRange(latest: Double): Boolean {
+        return latest !in alertLowerBound..alertUpperBound
+    }
+
+    //Uses inputted range to set the alert bounds
+    fun setAlertBounds(lower: Double, upper: Double): Unit {
+        alertLowerBound = lower
+        alertUpperBound = upper
+    }
+
+    //Uses general age formula to set alert bounds
+    fun setAlertBounds(age: Int): Unit {
+        alertUpperBound = 220.0 - age
+        alertLowerBound = if (age >= 13){
+            60.0
+        } else {
+            75.0
+        }
     }
 
     fun safetyAlert(latest: Double, average: Double) {
+
         val type = if (latest > average) "High" else "Low"
         val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
         sendAlert(message)
-        triggerHaptics()
+        triggerAlertSideEffects()
     }
 
     private fun sendAlert(message: String) {
@@ -244,9 +275,25 @@ class HealthServicesRepository(private val context: Context) {
         return items
     }
 
-    private fun triggerHaptics() {
+    private fun triggerAlertSideEffects() {
         val vibrator = context.getSystemService(Vibrator::class.java)
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
+        try {
+            mp?.start()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error playing alert sound", e)
+        }
+    }
+
+    fun stopAlertSound() {
+        try {
+            if (mp?.isPlaying == true) {
+                mp.pause()
+                mp.seekTo(0)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error stopping alert sound", e)
+        }
     }
 
     //Made this function a cancellable job to prevent ANRs
