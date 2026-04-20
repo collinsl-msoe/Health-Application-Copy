@@ -29,13 +29,19 @@ import java.util.concurrent.TimeUnit
  */
 object Messaging {
     private const val TAG = "Messaging"
+    
+    @Volatile
     private var mqttClient: Mqtt5AsyncClient? = null
     private var terminationJob: Job? = null
     private var retryJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var connectivityManager: ConnectivityManager? = null
+    
+    @Volatile
     private var appContext: Context? = null
     private var lastBrokerAddress: String? = null
+    
+    @Volatile
     private var isConnecting = false
 
     // Unique identifier for the physical watch (match Sim: e.g., "1")
@@ -45,7 +51,8 @@ object Messaging {
 
     // 10.0.2.2 is the special alias for the host machine's loopback in the Android Emulator
     private const val EMULATOR_HOST = "10.0.2.2"
-    private const val REAL_DEVICE_HOST = "172.29.160.219" 
+    // This is my computers IP address (for now) on my home network
+    private const val REAL_DEVICE_HOST = "192.168.1.88"
     private const val DEFAULT_PORT = 1883
 
     private val _incomingCommands = MutableSharedFlow<String>(extraBufferCapacity = 10)
@@ -63,7 +70,6 @@ object Messaging {
         }
     }
 
-    // This is for checking to see if the device is an emulator or not so we can set the correct IP
     private fun isEmulator(): Boolean {
         return (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
                 || Build.FINGERPRINT.startsWith("generic")
@@ -106,19 +112,22 @@ object Messaging {
     }
 
     fun connect(context: Context, brokerAddress: String? = null) {
-        appContext = context.applicationContext
-        val targetBroker = brokerAddress ?: lastBrokerAddress ?: getAutoDetectedBroker()
-        lastBrokerAddress = targetBroker
-        
-        if (!isWifiAvailable(appContext!!)) {
-            Log.w(TAG, "Wi-Fi not available, skipping connection")
-            return
-        }
+        synchronized(this) {
+            appContext = context.applicationContext
+            val targetBroker = brokerAddress ?: lastBrokerAddress ?: getAutoDetectedBroker()
+            lastBrokerAddress = targetBroker
+            
+            if (!isWifiAvailable(appContext!!)) {
+                Log.w(TAG, "Wi-Fi not available, skipping connection")
+                return
+            }
 
-        if (mqttClient?.state?.isConnected == true || isConnecting) return
-        
-        isConnecting = true
-        retryJob?.cancel() // Cancel any pending retry if we are attempting now
+            if (mqttClient?.state?.isConnected == true || isConnecting) return
+            
+            isConnecting = true
+            retryJob?.cancel()
+            retryJob = null
+        }
 
         if (connectivityManager == null) {
             connectivityManager = appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -128,41 +137,42 @@ object Messaging {
             connectivityManager?.registerNetworkCallback(request, networkCallback)
         }
 
-        Log.d(TAG, "Connecting to $targetBroker")
+        val target = lastBrokerAddress ?: getAutoDetectedBroker()
+        Log.d(TAG, "Connecting to $target")
         mqttClient = Mqtt5Client.builder()
             .identifier("watch-$watchId")
-            .serverHost(targetBroker)
+            .serverHost(target)
             .serverPort(DEFAULT_PORT)
             .buildAsync()
 
         mqttClient?.connect()?.whenComplete { _, throwable ->
-            isConnecting = false
-            if (throwable != null) {
-                Log.w(TAG, "Broker not available: ${throwable.message}")
-                scheduleRetry()
-            } else {
-                Log.d(TAG, "Connected successfully to $targetBroker")
-                subscribeToCommands()
-                startTerminationTimer()
-                sendEmployeeAssociation() // Perform the handshake
-                sendStatus("online")
+            synchronized(this) {
+                isConnecting = false
+                if (throwable != null) {
+                    Log.w(TAG, "Broker not available: ${throwable.message}")
+                    scheduleRetry()
+                } else {
+                    Log.d(TAG, "Connected successfully to $target")
+                    subscribeToCommands()
+                    startTerminationTimer()
+                    sendEmployeeAssociation()
+                    sendStatus("online")
+                }
             }
         }
     }
 
     private fun scheduleRetry() {
-        retryJob?.cancel()
-        retryJob = scope.launch {
-            Log.d(TAG, "Reconnection attempt scheduled in 60 seconds")
-            delay(60_000)
-            appContext?.let { connect(it) }
+        synchronized(this) {
+            retryJob?.cancel()
+            retryJob = scope.launch {
+                Log.d(TAG, "Reconnection attempt scheduled in 60 seconds")
+                delay(60_000)
+                appContext?.let { connect(it) }
+            }
         }
     }
 
-    /**
-     * Sends a message to the 'employee' topic to pair this physical watch with a worker.
-     * This is required for the manager to associate incoming data with a specific person.
-     */
     fun sendEmployeeAssociation() {
         val payload = EmployeeAssociationPayload(
             employeeId = employeeId,
@@ -187,15 +197,13 @@ object Messaging {
             ?.topicFilter(topic)
             ?.callback { publish ->
                 val payload = String(publish.payloadAsBytes)
+                Log.d(TAG, "Received command: Resetting inactivity timer")
+                startTerminationTimer()
                 scope.launch { _incomingCommands.emit(payload) }
             }
             ?.send()
     }
 
-    /**
-     * Sends health telemetry data to the manager portal.
-     * @param timestamp optional override for the measurement time.
-     */
     fun sendHealthData(heartRate: Double?, steps: Int? = null, readiness: Int? = null, timestamp: Long? = null) {
         val payload = HealthDataPayload(
             watchId = watchId,
@@ -236,40 +244,51 @@ object Messaging {
     }
 
     private fun publish(topic: String, jsonPayload: String) {
-        if (mqttClient == null || mqttClient?.state?.isConnected == false) {
+        startTerminationTimer()
+
+        val client = mqttClient
+        if (client == null || client.state.isConnected.not()) {
             appContext?.let { connect(it) }
-            if (mqttClient?.state?.isConnected == false) {
+            if (!isConnecting && (mqttClient == null || mqttClient?.state?.isConnected == false)) {
                 Log.w(TAG, "Publish deferred: Client not connected")
                 return
             }
         }
 
-        val client = mqttClient ?: return
-        
-        client.publishWith()
-            .topic(topic)
-            .payload(jsonPayload.toByteArray())
-            .send()
-            .whenComplete { _, _ ->
-                startTerminationTimer()
+        client?.let {
+            if (it.state.isConnected) {
+                it.publishWith()
+                    .topic(topic)
+                    .payload(jsonPayload.toByteArray())
+                    .send()
+                    .whenComplete { _, _ ->
+                        startTerminationTimer()
+                    }
             }
+        }
     }
 
     private fun startTerminationTimer() {
-        terminationJob?.cancel()
-        terminationJob = scope.launch {
-            delay(60_000)
-            Log.d(TAG, "Inactivity timeout reached, disconnecting MQTT")
-            disconnect()
+        synchronized(this) {
+            terminationJob?.cancel()
+            terminationJob = scope.launch {
+                delay(60_000)
+                Log.d(TAG, "Inactivity timeout reached, disconnecting MQTT")
+                disconnect()
+            }
         }
     }
 
     fun disconnect() {
-        terminationJob?.cancel()
-        retryJob?.cancel()
-        isConnecting = false
-        mqttClient?.disconnect()
-        mqttClient = null
-        Log.d(TAG, "MQTT Disconnected")
+        synchronized(this) {
+            terminationJob?.cancel()
+            terminationJob = null
+            retryJob?.cancel()
+            retryJob = null
+            isConnecting = false
+            mqttClient?.disconnect()
+            mqttClient = null
+            Log.d(TAG, "MQTT Disconnected")
+        }
     }
 }
