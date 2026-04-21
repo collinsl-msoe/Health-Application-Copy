@@ -40,6 +40,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,8 +111,9 @@ class HealthServicesRepository(private val context: Context) {
         return (DataType.HEART_RATE_BPM in capabilities.supportedDataTypesMeasure)
     }
 
-    val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-    val mp = MediaPlayer.create(context, alarmSound)
+    // Switched to TYPE_NOTIFICATION for a shorter "chime" sound
+    private val alertSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    private val mp: MediaPlayer? = MediaPlayer.create(context, alertSound)
 
     /**
      * Returns a cold flow of [MeasureMessage] containing heart rate data.
@@ -279,7 +281,19 @@ class HealthServicesRepository(private val context: Context) {
         val vibrator = context.getSystemService(Vibrator::class.java)
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
         try {
-            mp?.start()
+            mp?.let {
+                if (it.isPlaying) {
+                    it.pause()
+                    it.seekTo(0)
+                }
+                it.start()
+                // Auto-stop after a short delay to ensure it doesn't play indefinitely 
+                // if it's a long sound or somehow looping.
+                repositoryScope.launch {
+                    delay(3000)
+                    stopAlertSound()
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error playing alert sound", e)
         }
