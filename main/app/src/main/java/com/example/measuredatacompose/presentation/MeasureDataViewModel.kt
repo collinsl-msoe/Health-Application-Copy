@@ -26,12 +26,14 @@ import androidx.lifecycle.viewModelScope
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HighImpactState
 import com.example.measuredatacompose.data.MeasureMessage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
@@ -49,7 +51,7 @@ class MeasureDataViewModel(
     val dailyAverage = mutableStateOf<Double?>(null)
 
     // TODO: Replace with actual step count source when available.
-    val stepCount = null
+    val stepCount = mutableIntStateOf(0)
 
     val stepGoalTarget = mutableIntStateOf(10000)
     val highImpactGoalMinutes = mutableIntStateOf(30)
@@ -79,6 +81,14 @@ class MeasureDataViewModel(
     var availableTime = 0
 
     init {
+        viewModelScope.launch {
+            val targets = withContext(Dispatchers.IO) {
+                healthServicesRepository.loadGoalTargets()
+            }
+            stepGoalTarget.intValue = targets.stepGoalTarget
+            highImpactGoalMinutes.intValue = targets.highImpactGoalMinutes
+        }
+
         viewModelScope.launch {
             val supported = healthServicesRepository.hasHeartRateCapability()
             uiState.value = if (supported) {
@@ -128,6 +138,26 @@ class MeasureDataViewModel(
     fun dismissAlert() {
         alertMessage.value = null
         healthServicesRepository.stopAlertSound()
+    }
+
+    fun updateStepGoalTarget(newTarget: Int) {
+        stepGoalTarget.intValue = newTarget
+        persistGoalTargets()
+    }
+
+    fun updateHighImpactGoalMinutes(newMinutes: Int) {
+        highImpactGoalMinutes.intValue = newMinutes
+        persistGoalTargets()
+    }
+
+    private fun persistGoalTargets() {
+        val targets = com.example.measuredatacompose.data.GoalTargets(
+            stepGoalTarget = stepGoalTarget.intValue,
+            highImpactGoalMinutes = highImpactGoalMinutes.intValue
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            healthServicesRepository.saveGoalTargets(targets)
+        }
     }
 }
 

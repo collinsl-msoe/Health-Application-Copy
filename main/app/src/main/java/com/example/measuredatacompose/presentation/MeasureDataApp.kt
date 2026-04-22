@@ -63,8 +63,7 @@ fun MeasureDataApp(
             val dailyAverage by viewModel.dailyAverage
             val highImpactState by viewModel.highImpactState.collectAsState()
             val hourlyUi by viewModel.hourlyUi.collectAsState()
-            // TODO: Replace with updatable step count when available
-            val stepCount = viewModel.stepCount
+            val stepCount = viewModel.stepCount.intValue
             val stepGoalTarget = viewModel.stepGoalTarget.intValue
             val highImpactGoalMinutes = viewModel.highImpactGoalMinutes.intValue
 
@@ -119,10 +118,10 @@ fun MeasureDataApp(
                                         currentValue = highImpactState.totalDailyDuration
                                     ),
                                     onUpdateStepGoal = { newTarget ->
-                                        viewModel.stepGoalTarget.intValue = newTarget
+                                        viewModel.updateStepGoalTarget(newTarget)
                                     },
                                     onUpdateHighImpactGoalMinutes = { newMinutes ->
-                                        viewModel.highImpactGoalMinutes.intValue = newMinutes
+                                        viewModel.updateHighImpactGoalMinutes(newMinutes)
                                     }
                                 )
                             }
