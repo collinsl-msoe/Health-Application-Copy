@@ -31,6 +31,9 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,7 +66,7 @@ class HealthServicesRepository(private val context: Context) {
     private val healthServicesClient = HealthServices.getClient(context)
     private val measureClient = healthServicesClient.measureClient
 
-    val bpmDataManager = BpmDataManager(context.filesDir)
+    val bpmDataManager = BpmDataManager(context.filesDir, this)
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val goalTargetsFile = java.io.File(context.filesDir, "goalTargets.txt")
@@ -91,8 +94,8 @@ class HealthServicesRepository(private val context: Context) {
 
 
     //Creates basic bounds for the alerts that can be changed by the user
-    var alertUpperBound = 180.0
-    var alertLowerBound = 60.0
+    private var alertUpperBound = 180.0
+    private var alertLowerBound = 60.0
 
     init {
         repositoryScope.launch {
@@ -277,6 +280,10 @@ class HealthServicesRepository(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save goal targets", e)
         }
+    }
+
+    fun getAlertUpperBound(): Double {
+        return alertUpperBound
     }
 
     fun safetyAlert(latest: Double, average: Double) {

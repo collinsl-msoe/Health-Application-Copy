@@ -21,7 +21,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-class BpmDataManager(private val directory: File) {
+class BpmDataManager(private val directory: File,
+                     private val healthServicesRepository: HealthServicesRepository
+) {
     val dailyBPMAverages = File(directory, "dailyBPMAverages.bin")
 
     private var previous: Bpm? = null
@@ -116,8 +118,8 @@ class BpmDataManager(private val directory: File) {
         heartRateBPM.forEach { current ->
             if (previous != null) {
                 val duration = Duration.between(previous!!.timestamp, current.timestamp)
-                val isCurrentHigh = current.isAccurate && current.value != null && current.value!! >= 140
-                val isPrevHigh = previous!!.isAccurate && previous!!.value != null && previous!!.value!! >= 140
+                val isCurrentHigh = current.isAccurate && current.value != null && current.value!! >= healthServicesRepository.getAlertUpperBound()*.7
+                val isPrevHigh = previous!!.isAccurate && previous!!.value != null && previous!!.value!! >= healthServicesRepository.getAlertUpperBound()*.7
 
                 if (isPrevHigh && isCurrentHigh && duration <= Duration.ofSeconds(5)) {
                     totalDailyHIDuration += duration
