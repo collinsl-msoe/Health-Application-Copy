@@ -51,8 +51,8 @@ object Messaging {
 
     // 10.0.2.2 is the special alias for the host machine's loopback in the Android Emulator
     private const val EMULATOR_HOST = "10.0.2.2"
-    // This is my computers IP address (for now) on my home network
-    private const val REAL_DEVICE_HOST = "192.168.1.88"
+    // This is my computers IP address (for now) on my home network: 192.168.1.88
+    private const val REAL_DEVICE_HOST = "10.199.252.234"
     private const val DEFAULT_PORT = 1883
 
     private val _incomingCommands = MutableSharedFlow<String>(extraBufferCapacity = 10)
@@ -105,10 +105,14 @@ object Messaging {
     private fun isWifiAvailable(context: Context): Boolean {
         if (isEmulator()) return true
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork ?: return false
-        val capabilities = cm.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || 
-               capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        
+        // On Wear OS, 'activeNetwork' often points to the Bluetooth proxy.
+        // To detect if Wi-Fi is available (e.g. for ADB or local MQTT), we inspect all networks.
+        return cm.allNetworks.any { network ->
+            val capabilities = cm.getNetworkCapabilities(network)
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ||
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
+        }
     }
 
     fun connect(context: Context, brokerAddress: String? = null) {
@@ -116,7 +120,18 @@ object Messaging {
             appContext = context.applicationContext
             val targetBroker = brokerAddress ?: lastBrokerAddress ?: getAutoDetectedBroker()
             lastBrokerAddress = targetBroker
-            
+        }
+
+        // Initialize connectivity manager and callback first so we can respond to changes
+        if (connectivityManager == null) {
+            connectivityManager = appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            connectivityManager?.registerNetworkCallback(request, networkCallback)
+        }
+
+        synchronized(this) {
             if (!isWifiAvailable(appContext!!)) {
                 Log.w(TAG, "Wi-Fi not available, skipping connection")
                 return
@@ -127,14 +142,6 @@ object Messaging {
             isConnecting = true
             retryJob?.cancel()
             retryJob = null
-        }
-
-        if (connectivityManager == null) {
-            connectivityManager = appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val request = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build()
-            connectivityManager?.registerNetworkCallback(request, networkCallback)
         }
 
         val target = lastBrokerAddress ?: getAutoDetectedBroker()
