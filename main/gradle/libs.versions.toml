@@ -11,15 +11,20 @@ concurrent-futures = "1.2.0"
 guava = "33.3.1-android"
 health-services = "1.0.0"
 ktlint = "0.50.0"
-org-jetbrains-kotlin = "1.9.25"
+org-jetbrains-kotlin = "2.1.0"
 wear-compose-material3 = "1.5.0-beta02"
 material3-version = "1.3.2"
 wear-ui-tooling-version = "1.0.0"
 junit = "4.12"
-runtime = "1.10.5"
+runtime = "1.8.1"
 mockk = "1.13.12"
 kotlinx-coroutines = "1.9.0"
 androidx-test-ext-junit = "1.2.1"
+hivemq-client = "1.3.13"
+kotlinx-serialization = "1.8.0"
+ui-graphics = "1.10.6"
+ui-text = "1.10.6"
+slf4j = "1.7.36"
 
 [libraries]
 accompanist-permissions = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanist-permissions" }
@@ -42,8 +47,15 @@ androidx-runtime = { group = "androidx.compose.runtime", name = "runtime", versi
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
+hivemq-mqtt-client = { module = "com.hivemq:hivemq-mqtt-client", version.ref = "hivemq-client" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics", version.ref = "ui-graphics" }
+androidx-ui-text = { group = "androidx.compose.ui", name = "ui-text", version.ref = "ui-text" }
+slf4j-android = { module = "org.slf4j:slf4j-android", version.ref = "slf4j" }
 
 [plugins]
 com-android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "org-jetbrains-kotlin" }
 com-diffplug-spotless = "com.diffplug.spotless:6.25.0"
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "org-jetbrains-kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "org-jetbrains-kotlin" }

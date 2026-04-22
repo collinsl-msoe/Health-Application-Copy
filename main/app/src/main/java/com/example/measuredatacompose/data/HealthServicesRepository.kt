@@ -31,15 +31,16 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
-import com.example.measuredatacompose.presentation.MeasureDataViewModel
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlin.math.abs
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -68,18 +68,42 @@ class HealthServicesRepository(private val context: Context) {
 
     private val _alerts = MutableSharedFlow<String>(replay = 1)
     val alerts: SharedFlow<String> = _alerts.asSharedFlow()
-
     private val alertQueue = ConcurrentLinkedQueue<String>()
 
     private val _highImpactState = MutableStateFlow(HighImpactState())
     val highImpactState: StateFlow<HighImpactState> = _highImpactState.asStateFlow()
 
+    private var lastSafetyAlertTime: Instant = Instant.EPOCH
+    private var highImpactAlertSent = false
+
+    private val _hourlyUi = MutableStateFlow("No data available")
+    val hourlyUi: StateFlow<String> = _hourlyUi.asStateFlow()
+
+    private val _isServiceRunning = MutableStateFlow(false)
+    val isServiceRunning: StateFlow<Boolean> = _isServiceRunning.asStateFlow()
+
+    //Changes the service running state
+    fun setServiceRunning(running: Boolean) {
+        _isServiceRunning.value = running
+    }
+
+
+    //Creates basic bounds for the alerts that can be changed by the user
+    var alertUpperBound = 180.0
+    var alertLowerBound = 60.0
+
     init {
-        bpmDataManager.reloadHighImpactInfo()
-        _highImpactState.value = HighImpactState(
-            totalDailyDuration = bpmDataManager.totalDailyHIDuration,
-            burstDuration = bpmDataManager.burstHIDuration
-        )
+        repositoryScope.launch {
+            bpmDataManager.reloadDailyRunningCount()
+            bpmDataManager.reloadHighImpactInfo()
+            _highImpactState.value = HighImpactState(
+                totalDailyDuration = bpmDataManager.totalDailyHIDuration,
+                burstDuration = bpmDataManager.burstHIDuration
+            )
+        }
+        repositoryScope.launch(Dispatchers.IO) {
+            refreshHourlyUi()
+        }
     }
 
     suspend fun hasHeartRateCapability(): Boolean {
@@ -87,8 +111,9 @@ class HealthServicesRepository(private val context: Context) {
         return (DataType.HEART_RATE_BPM in capabilities.supportedDataTypesMeasure)
     }
 
-    val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-    val mp = MediaPlayer.create(context, alarmSound)
+    // Switched to TYPE_NOTIFICATION for a shorter "chime" sound
+    private val alertSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    private val mp: MediaPlayer? = MediaPlayer.create(context, alertSound)
 
     /**
      * Returns a cold flow of [MeasureMessage] containing heart rate data.
@@ -128,10 +153,9 @@ class HealthServicesRepository(private val context: Context) {
                         timestamp = Instant.ofEpochMilli(bootTime + it.timeDurationFromBoot.toMillis()),
                         availability = currentAvailability,
                         isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE,
-                        canRecord = MeasureDataViewModel.CanRecord.get()
+                        canRecord = RecordingConfig.get()
                     )
                 }
-                mp.start()
                 if (bpmEvents.isNotEmpty()) {
                     trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                 }
@@ -144,8 +168,7 @@ class HealthServicesRepository(private val context: Context) {
         awaitClose {
             Log.d(TAG, "Unregistering for data")
             runBlocking {
-                measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback)
-                    .await()
+                measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback).await()
             }
         }
     }
@@ -155,33 +178,54 @@ class HealthServicesRepository(private val context: Context) {
 
                 // Disk I/O handled by BpmDataManager
                 bpmDataManager.writeHeartRateData(bpmEvents)
+                bpmDataManager.trackDailyBPMAverage(bpmEvents)
                 bpmDataManager.trackHighImpactActivity(bpmEvents)
-                bpmDataManager.saveHighImpactInfo()
+
 
                 _highImpactState.value = HighImpactState(
                     totalDailyDuration = bpmDataManager.totalDailyHIDuration,
                     burstDuration = bpmDataManager.burstHIDuration
                 )
 
-                // Alert Logic
-                val latestBpm = bpmEvents.lastOrNull { it.isAccurate }?.value
-                val averageBpm = bpmDataManager.getDailyBPMAverage()
+                refreshHourlyUi()
+
+                //Alert Logic
+                val latestBpmPoint = bpmEvents.lastOrNull { it.isAccurate }
+                val latestBpm = latestBpmPoint?.value
+                val averageBpm = bpmDataManager.dailyAverage
 
                 if (latestBpm != null && averageBpm != null) {
-                    if (isHeartRateInAlertRange(latestBpm, averageBpm)) {
+                    // Publish to MQTT broker for manager portal integration
+                    Messaging.sendHeartRateUpdate(latestBpm.toInt())
+                    Messaging.sendHealthData(
+                        heartRate = latestBpm, 
+                        timestamp = latestBpmPoint?.timestamp?.toEpochMilli()
+                    )
+
+                    val now = Instant.now()
+                    if (isHeartRateInAlertRange(latestBpm)
+                        && (Duration.between(lastSafetyAlertTime, now) > Duration.ofMinutes(2))) {
                         safetyAlert(latestBpm, averageBpm)
+                        lastSafetyAlertTime = now
                     }
                 }
 
                 // High Impact Activity Threshold Alert
+                // this prevents us from sending a stream of the same alert to the manager portal
                 if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
-                    sendAlert("High Impact Activity detected for over 30s!")
+                    if (!highImpactAlertSent) {
+                        sendAlert("High Impact Activity detected!")
+                        triggerAlertSideEffects()
+                        highImpactAlertSent = true
+                    }
+                } else if (bpmDataManager.burstHIDuration == Duration.ZERO) {
+                    highImpactAlertSent = false
                 }
             }
         }
         .shareIn(
             scope = repositoryScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            started = SharingStarted.WhileSubscribed(0),
             replay = 1
         )
 
@@ -190,21 +234,36 @@ class HealthServicesRepository(private val context: Context) {
      */
     fun heartRateMeasureFlow(): Flow<MeasureMessage> = _heartRateMeasureFlow
 
-    fun isHeartRateInAlertRange(latest: Double, average: Double): Boolean {
-        // TODO unmock this in the future, this is just for show/display purposes
-        val diff = abs(latest - 60.0)
-        return diff >= 20.0
+    fun isHeartRateInAlertRange(latest: Double): Boolean {
+        return latest !in alertLowerBound..alertUpperBound
+    }
+
+    //Uses inputted range to set the alert bounds
+    fun setAlertBounds(lower: Double, upper: Double) {
+        alertLowerBound = lower
+        alertUpperBound = upper
+    }
+
+    //Uses general age formula to set alert bounds
+    fun setAlertBounds(age: Int) {
+        alertUpperBound = 220.0 - age
+        alertLowerBound = if (age >= 13) {
+            60.0
+        } else {
+            75.0
+        }
     }
 
     fun safetyAlert(latest: Double, average: Double) {
         val type = if (latest > average) "High" else "Low"
         val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
         sendAlert(message)
-        triggerHaptics()
+        triggerAlertSideEffects()
     }
 
     private fun sendAlert(message: String) {
         alertQueue.add(message)
+        Messaging.sendStatus("alert: $message")
         repositoryScope.launch {
             _alerts.emit(message)
         }
@@ -218,9 +277,51 @@ class HealthServicesRepository(private val context: Context) {
         return items
     }
 
-    private fun triggerHaptics() {
+    private fun triggerAlertSideEffects() {
         val vibrator = context.getSystemService(Vibrator::class.java)
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
+        try {
+            mp?.let {
+                if (it.isPlaying) {
+                    it.pause()
+                    it.seekTo(0)
+                }
+                it.start()
+                // Auto-stop after a short delay to ensure it doesn't play indefinitely 
+                // if it's a long sound or somehow looping.
+                repositoryScope.launch {
+                    delay(3000)
+                    stopAlertSound()
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error playing alert sound", e)
+        }
+    }
+
+    fun stopAlertSound() {
+        try {
+            if (mp?.isPlaying == true) {
+                mp.pause()
+                mp.seekTo(0)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error stopping alert sound", e)
+        }
+    }
+
+    //Made this function a cancellable job to prevent ANRs
+    private var refreshJob: Job? = null
+    private fun refreshHourlyUi() {
+        refreshJob?.cancel()
+        refreshJob = repositoryScope.launch {
+            val heartRateData = bpmDataManager.getHeartRateData()
+            _hourlyUi.value = if (heartRateData.isEmpty()) {
+                "No data available"
+            } else {
+                HourlyDataManager(heartRateData.toMutableList()).toString()
+            }
+        }
     }
 }
 
@@ -232,4 +333,15 @@ data class HighImpactState(
 sealed class MeasureMessage {
     class MeasureAvailability(val availability: DataTypeAvailability) : MeasureMessage()
     class MeasureData(val data: List<Bpm>) : MeasureMessage()
+}
+
+/**
+ * Global configuration for recording data.
+ * This is moved out of the ViewModel to avoid ExceptionInInitializerError 
+ * when accessed from background threads.
+ */
+object RecordingConfig {
+    private var canRecord: Boolean = false
+    fun get(): Boolean = canRecord
+    fun set(value: Boolean) { canRecord = value }
 }
