@@ -3,6 +3,10 @@ package com.example.measuredatacompose.presentation
 import java.time.Duration
 import java.util.Locale
 
+/**
+ * Formats a [Duration] into a clock format string.
+ * Negative durations are prefixed with a "-" sign.
+ */
 fun Duration.formatClock(): String {
     val totalSeconds = seconds
     val sign = if (totalSeconds < 0) "-" else ""
