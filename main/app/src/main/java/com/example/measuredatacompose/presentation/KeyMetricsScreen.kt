@@ -24,7 +24,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.data.Goal
-import kotlin.time.Duration
+import java.time.Duration
 
 
 @Composable
@@ -32,8 +32,10 @@ fun KeyMetricsScreen(
     stepGoal: Goal<Int>,
     highImpactTimeGoal: Goal<Duration>,
 ) {
-    val stepGoalIcon = if (stepGoal.isCompleted) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank
-    val highImpactTimeGoalIcon = if (highImpactTimeGoal.isCompleted) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank
+    val stepGoalIcon = if (stepGoal.isAchieved) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank
+    val highImpactTimeGoalIcon = if (highImpactTimeGoal.isAchieved) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank
+    val highImpactCurrent = highImpactTimeGoal.currentValue?.formatClock() ?: "N/A"
+    val highImpactTarget = highImpactTimeGoal.targetValue?.formatClock() ?: "N/A"
 
 
 
@@ -63,7 +65,7 @@ fun KeyMetricsScreen(
                 onClick = { /* TODO: Navigate to step goal details */ },
             ) {
                 Text(
-                    text = "Steps:\n${stepGoal.data ?: "N/A"} / ${stepGoal.target ?: "N/A"}",
+                    text = "Steps:\n${stepGoal.currentValue ?: "N/A"} / ${stepGoal.targetValue ?: "N/A"}",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Left
                 )
@@ -83,7 +85,7 @@ fun KeyMetricsScreen(
                 onClick = { /* TODO: Navigate to high impact time goal details */ },
             ) {
                 Text(
-                    text = "HI Time:\n${highImpactTimeGoal.data ?: "N/A"} / ${highImpactTimeGoal.target ?: "N/A"}",
+                    text = "HI Time:\n$highImpactCurrent / $highImpactTarget",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Left
                 )
@@ -100,8 +102,7 @@ fun KeyMetricsScreen(
 @Composable
 fun KeyMetricsScreenPreview() {
     KeyMetricsScreen(
-        stepGoal = Goal(data = 100, target = 100),
-        highImpactTimeGoal = Goal(data = Duration.ZERO, target = Duration.parse("30m")),
+        stepGoal = Goal(100, 100),
+        highImpactTimeGoal = Goal(Duration.ofMinutes(30), Duration.ofMinutes(20)),
     )
 }
-

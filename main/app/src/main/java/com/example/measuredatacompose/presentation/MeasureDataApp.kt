@@ -32,6 +32,8 @@ import androidx.wear.compose.material3.AppScaffold
 import com.example.measuredatacompose.PERMISSIONS
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HeartRateService
+import com.example.measuredatacompose.data.Goal
+import java.time.Duration
 import com.example.measuredatacompose.theme.MeasureDataTheme
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
@@ -61,6 +63,8 @@ fun MeasureDataApp(
             val dailyAverage by viewModel.dailyAverage
             val highImpactState by viewModel.highImpactState.collectAsState()
             val hourlyUi by viewModel.hourlyUi.collectAsState()
+            // TODO: Replace with updatable step count when available
+            val stepCount = viewModel.stepCount
 
             val permissionState = rememberMultiplePermissionsState(
                 permissions = PERMISSIONS,
@@ -87,7 +91,7 @@ fun MeasureDataApp(
                 ) { page ->
                     when (page) {
                         0 -> HorizontalPager(
-                            state = rememberPagerState(pageCount = { 3 }),
+                            state = rememberPagerState(pageCount = { 4 }),
                             modifier = Modifier.fillMaxSize()
                         ) { page2 ->
                             when (page2) {
@@ -99,10 +103,20 @@ fun MeasureDataApp(
                                     onDismissAlert = { viewModel.dismissAlert() }
                                 )
                                 1 -> HighImpactScreen(
-                                    totalDailyHIDuration = highImpactState.totalDailyDuration.toString(),
-                                    burstHIDuration = highImpactState.burstDuration.toString()
+                                    totalDailyHIDuration = highImpactState.totalDailyDuration,
+                                    burstHIDuration = highImpactState.burstDuration
                                 )
                                 2 -> HourlyDataScreen(hourlyUi)
+                                3 -> KeyMetricsScreen(
+                                    stepGoal = Goal(
+                                        targetValue = 10000,
+                                        currentValue = stepCount
+                                    ),
+                                    highImpactTimeGoal = Goal(
+                                        targetValue = Duration.ofMinutes(30),
+                                        currentValue = highImpactState.totalDailyDuration
+                                    )
+                                )
                             }
                         }
                         1 -> HorizontalPager(

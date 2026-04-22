@@ -49,6 +49,9 @@ class MeasureDataViewModel(
     val hourlyUi: StateFlow<String> = healthServicesRepository.hourlyUi
     val dailyAverage = mutableStateOf<Double?>(null)
 
+    // TODO: Replace with actual step count source when available.
+    val stepCount = null
+
     //Fixed the data collection flow so that the UI can keep up with the background service
     val heartRateMessage: StateFlow<MeasureMessage?> = healthServicesRepository.heartRateMeasureFlow()
         .onEach { measureMessage ->
