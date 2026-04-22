@@ -71,13 +71,6 @@ class MeasureDataViewModel(
             initialValue = null
         )
 
-    class CanRecord {
-        companion object {
-            private var canRecord: Boolean = false
-            fun get(): Boolean = canRecord
-            fun set(value: Boolean) { canRecord = value }
-        }
-    }
     var availableTime = 0
 
     init {

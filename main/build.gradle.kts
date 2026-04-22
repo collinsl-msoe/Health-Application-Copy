@@ -19,6 +19,8 @@ plugins {
     alias(libs.plugins.com.diffplug.spotless) apply false
     alias(libs.plugins.com.android.application) apply false
     alias(libs.plugins.kotlin.android) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.kotlin.compose) apply false
 }
 
 subprojects {
