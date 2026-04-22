@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +33,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.CheckboxButton
+import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.Text
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HeartRateService
@@ -165,17 +164,19 @@ fun SettingsScreen(
                             stagedLowerBound = input
                             input = ""
                         } else {
-                            val finalLower = stagedLowerBound.toDouble()
-                            val finalUpper = input.toDouble()
+                            val finalLower = stagedLowerBound.toDoubleOrNull()
+                            val finalUpper = input.toDoubleOrNull()
 
-                            healthServicesRepository.setAlertBounds(finalLower, finalUpper)
+                            if (finalLower != null && finalUpper != null) {
+                                healthServicesRepository.setAlertBounds(finalLower, finalUpper)
 
-                            tempLowerBound = finalLower.toInt().toString()
-                            tempUpperBound = finalUpper.toInt().toString()
+                                tempLowerBound = finalLower.toInt().toString()
+                                tempUpperBound = finalUpper.toInt().toString()
 
+                                manualSet = false
+                            }
                             input = ""
                             stagedLowerBound = ""
-                            manualSet = false
                         }
                     }
                 )
@@ -183,50 +184,6 @@ fun SettingsScreen(
         }
     }
 
-    //Modifiable Numpad that can be implemented using 3 functions, onNumberClick, onDelete,
-    //and onEnter.
-    @Composable
-    fun Numpad(
-        onNumberClick: (Int) -> Unit,
-        onDelete: () -> Unit,
-        onEnter: () -> Unit
-    ) {
-        val numbers = listOf(
-            listOf(1, 2, 3),
-            listOf(4, 5, 6),
-            listOf(7, 8, 9),
-            listOf(-1, 0, -2) // -1 = delete, -2 = enter
-        )
-
-        Column {
-            numbers.forEach { row ->
-                Row {
-                    row.forEach { num ->
-                        Button(
-                            onClick = {
-                                when (num) {
-                                    -1 -> onDelete()
-                                    -2 -> onEnter()
-                                    else -> onNumberClick(num)
-                                }
-                            },
-                            modifier = Modifier
-                                .size(35.dp, 35.dp),
-                        ) {
-                            Text(
-                                text = when (num) {
-                                    -1 -> "⌫"
-                                    -2 -> "↵"
-                                    else -> num.toString()
-                                },
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 /*
 @Preview(
     device = WearDevices.SMALL_ROUND,

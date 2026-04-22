@@ -17,6 +17,7 @@ package com.example.measuredatacompose.presentation
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
@@ -25,13 +26,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HighImpactState
 import com.example.measuredatacompose.data.MeasureMessage
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 class MeasureDataViewModel(
@@ -51,6 +50,9 @@ class MeasureDataViewModel(
 
     // TODO: Replace with actual step count source when available.
     val stepCount = null
+
+    val stepGoalTarget = mutableIntStateOf(10000)
+    val highImpactGoalMinutes = mutableIntStateOf(30)
 
     //Fixed the data collection flow so that the UI can keep up with the background service
     val heartRateMessage: StateFlow<MeasureMessage?> = healthServicesRepository.heartRateMeasureFlow()

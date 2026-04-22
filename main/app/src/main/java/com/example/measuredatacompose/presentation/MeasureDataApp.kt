@@ -65,6 +65,8 @@ fun MeasureDataApp(
             val hourlyUi by viewModel.hourlyUi.collectAsState()
             // TODO: Replace with updatable step count when available
             val stepCount = viewModel.stepCount
+            val stepGoalTarget = viewModel.stepGoalTarget.intValue
+            val highImpactGoalMinutes = viewModel.highImpactGoalMinutes.intValue
 
             val permissionState = rememberMultiplePermissionsState(
                 permissions = PERMISSIONS,
@@ -109,13 +111,19 @@ fun MeasureDataApp(
                                 2 -> HourlyDataScreen(hourlyUi)
                                 3 -> KeyMetricsScreen(
                                     stepGoal = Goal(
-                                        targetValue = 10000,
+                                        targetValue = stepGoalTarget,
                                         currentValue = stepCount
                                     ),
                                     highImpactTimeGoal = Goal(
-                                        targetValue = Duration.ofMinutes(30),
+                                        targetValue = Duration.ofMinutes(highImpactGoalMinutes.toLong()),
                                         currentValue = highImpactState.totalDailyDuration
-                                    )
+                                    ),
+                                    onUpdateStepGoal = { newTarget ->
+                                        viewModel.stepGoalTarget.intValue = newTarget
+                                    },
+                                    onUpdateHighImpactGoalMinutes = { newMinutes ->
+                                        viewModel.highImpactGoalMinutes.intValue = newMinutes
+                                    }
                                 )
                             }
                         }
