@@ -17,6 +17,7 @@ package com.example.measuredatacompose.presentation
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
@@ -25,14 +26,14 @@ import androidx.lifecycle.viewModelScope
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HighImpactState
 import com.example.measuredatacompose.data.MeasureMessage
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
@@ -48,6 +49,12 @@ class MeasureDataViewModel(
     val highImpactState: StateFlow<HighImpactState> = healthServicesRepository.highImpactState
     val hourlyUi: StateFlow<String> = healthServicesRepository.hourlyUi
     val dailyAverage = mutableStateOf<Double?>(null)
+
+    // TODO: Replace with actual step count source when available.
+    val stepCount = mutableIntStateOf(0)
+
+    val stepGoalTarget = mutableIntStateOf(10000)
+    val highImpactGoalMinutes = mutableIntStateOf(30)
 
     //Fixed the data collection flow so that the UI can keep up with the background service
     val heartRateMessage: StateFlow<MeasureMessage?> = healthServicesRepository.heartRateMeasureFlow()
@@ -74,6 +81,14 @@ class MeasureDataViewModel(
     var availableTime = 0
 
     init {
+        viewModelScope.launch {
+            val targets = withContext(Dispatchers.IO) {
+                healthServicesRepository.loadGoalTargets()
+            }
+            stepGoalTarget.intValue = targets.stepGoalTarget
+            highImpactGoalMinutes.intValue = targets.highImpactGoalMinutes
+        }
+
         viewModelScope.launch {
             val supported = healthServicesRepository.hasHeartRateCapability()
             uiState.value = if (supported) {
@@ -123,6 +138,26 @@ class MeasureDataViewModel(
     fun dismissAlert() {
         alertMessage.value = null
         healthServicesRepository.stopAlertSound()
+    }
+
+    fun updateStepGoalTarget(newTarget: Int) {
+        stepGoalTarget.intValue = newTarget
+        persistGoalTargets()
+    }
+
+    fun updateHighImpactGoalMinutes(newMinutes: Int) {
+        highImpactGoalMinutes.intValue = newMinutes
+        persistGoalTargets()
+    }
+
+    private fun persistGoalTargets() {
+        val targets = com.example.measuredatacompose.data.GoalTargets(
+            stepGoalTarget = stepGoalTarget.intValue,
+            highImpactGoalMinutes = highImpactGoalMinutes.intValue
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            healthServicesRepository.saveGoalTargets(targets)
+        }
     }
 }
 

@@ -15,10 +15,13 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.theme.MeasureDataTheme
+import java.time.Duration
 
 @Composable
-fun HighImpactScreen(totalDailyHIDuration: String,
-                     burstHIDuration: String) {
+fun HighImpactScreen(
+    totalDailyHIDuration: Duration,
+    burstHIDuration: Duration,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -34,7 +37,7 @@ fun HighImpactScreen(totalDailyHIDuration: String,
         )
         Text(
             modifier = Modifier.padding(top = 8.dp),
-            text = burstHIDuration.substring(2),
+            text = burstHIDuration.formatClock(),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
@@ -47,7 +50,7 @@ fun HighImpactScreen(totalDailyHIDuration: String,
         )
         Text(
             modifier = Modifier.padding(top = 8.dp),
-            text = totalDailyHIDuration.substring(2),
+            text = totalDailyHIDuration.formatClock(),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
@@ -62,7 +65,9 @@ fun HighImpactScreen(totalDailyHIDuration: String,
 @Composable
 fun HighImpactScreenPreview() {
     MeasureDataTheme {
-        HighImpactScreen(totalDailyHIDuration = "10S",
-            burstHIDuration = "5S")
+        HighImpactScreen(
+            totalDailyHIDuration = Duration.ofSeconds(10),
+            burstHIDuration = Duration.ofSeconds(5)
+        )
     }
 }

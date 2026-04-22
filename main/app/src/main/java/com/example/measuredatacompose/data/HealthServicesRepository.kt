@@ -54,6 +54,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -65,6 +68,8 @@ class HealthServicesRepository(private val context: Context) {
 
     val bpmDataManager = BpmDataManager(context.filesDir, this)
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val goalTargetsFile = java.io.File(context.filesDir, "goalTargets.txt")
 
     private val _alerts = MutableSharedFlow<String>(replay = 1)
     val alerts: SharedFlow<String> = _alerts.asSharedFlow()
@@ -199,7 +204,7 @@ class HealthServicesRepository(private val context: Context) {
                     Messaging.sendHeartRateUpdate(latestBpm.toInt())
                     Messaging.sendHealthData(
                         heartRate = latestBpm, 
-                        timestamp = latestBpmPoint?.timestamp?.toEpochMilli()
+                        timestamp = latestBpmPoint.timestamp.toEpochMilli()
                     )
 
                     val now = Instant.now()
@@ -251,6 +256,29 @@ class HealthServicesRepository(private val context: Context) {
             60.0
         } else {
             75.0
+        }
+    }
+
+    fun loadGoalTargets(): GoalTargets {
+        if (!goalTargetsFile.exists()) {
+            return GoalTargets()
+        }
+        return try {
+            val parts = goalTargetsFile.readText().trim().split(Regex("\\s+"))
+            val stepTarget = parts.getOrNull(0)?.toIntOrNull() ?: GoalTargets().stepGoalTarget
+            val hiMinutes = parts.getOrNull(1)?.toIntOrNull() ?: GoalTargets().highImpactGoalMinutes
+            GoalTargets(stepTarget, hiMinutes)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load goal targets", e)
+            GoalTargets()
+        }
+    }
+
+    fun saveGoalTargets(targets: GoalTargets) {
+        try {
+            goalTargetsFile.writeText("${targets.stepGoalTarget} ${targets.highImpactGoalMinutes}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save goal targets", e)
         }
     }
 
@@ -332,6 +360,11 @@ class HealthServicesRepository(private val context: Context) {
 data class HighImpactState(
     val totalDailyDuration: Duration = Duration.ZERO,
     val burstDuration: Duration = Duration.ZERO
+)
+
+data class GoalTargets(
+    val stepGoalTarget: Int = 10000,
+    val highImpactGoalMinutes: Int = 30
 )
 
 sealed class MeasureMessage {

@@ -42,6 +42,7 @@ import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.CheckboxButton
+import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.data.HealthServicesRepository
@@ -178,50 +179,6 @@ fun SettingsScreen(
         }
     }
 
-    //Modifiable Numpad that can be implemented using 3 functions, onNumberClick, onDelete,
-    //and onEnter.
-    @Composable
-    fun Numpad(
-        onNumberClick: (Int) -> Unit,
-        onDelete: () -> Unit,
-        onEnter: () -> Unit
-    ) {
-        val numbers = listOf(
-            listOf(1, 2, 3),
-            listOf(4, 5, 6),
-            listOf(7, 8, 9),
-            listOf(-1, 0, -2) // -1 = delete, -2 = enter
-        )
-
-        Column {
-            numbers.forEach { row ->
-                Row {
-                    row.forEach { num ->
-                        Button(
-                            onClick = {
-                                when (num) {
-                                    -1 -> onDelete()
-                                    -2 -> onEnter()
-                                    else -> onNumberClick(num)
-                                }
-                            },
-                            modifier = Modifier
-                                .size(35.dp, 35.dp),
-                        ) {
-                            Text(
-                                text = when (num) {
-                                    -1 -> "⌫"
-                                    -2 -> "↵"
-                                    else -> num.toString()
-                                },
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 /*
 @Preview(
     device = WearDevices.SMALL_ROUND,
