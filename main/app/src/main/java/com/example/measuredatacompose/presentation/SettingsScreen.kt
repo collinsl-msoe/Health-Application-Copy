@@ -166,6 +166,8 @@ fun SettingsScreen(
                                 tempUpperBound.toDouble()
                             )
                             input = ""
+                            tempLowerBound = ""
+                            tempUpperBound = ""
                             manualSet = false
                         }
                     }
