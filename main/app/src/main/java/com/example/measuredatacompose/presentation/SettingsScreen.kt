@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,16 +31,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonColors
+import androidx.wear.compose.material3.Dialog
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.CheckboxButton
 import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.Text
+import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HeartRateService
+import com.example.measuredatacompose.theme.MeasureDataTheme
 
 @Composable
 fun SettingsScreen(
@@ -49,9 +59,8 @@ fun SettingsScreen(
     var ageSet by remember { mutableStateOf(false) }
     var manualSet by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
-    var tempLowerBound by remember { mutableStateOf(healthServicesRepository.alertLowerBound.toInt().toString()) }
-    var tempUpperBound by remember { mutableStateOf(healthServicesRepository.alertUpperBound.toInt().toString()) }
-    var stagedLowerBound by remember {mutableStateOf("")}
+    var tempLowerBound by remember { mutableStateOf("") }
+    var tempUpperBound by remember { mutableStateOf("") }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -106,10 +115,7 @@ fun SettingsScreen(
         //The popup for the age setting of the lower and upper alert bounds.
         Dialog(
             visible = ageSet,
-            onDismissRequest = {
-                ageSet = false
-                input = ""
-            }
+            onDismissRequest = onDismissRequest
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -136,14 +142,7 @@ fun SettingsScreen(
             }
         }
         //The popup that allows for the manual setting of the lower and upper alert bounds
-        Dialog(
-            visible = manualSet,
-            onDismissRequest = {
-                manualSet = false
-                input = ""
-                stagedLowerBound = ""
-            }
-        ) {
+        Dialog(visible = manualSet, onDismissRequest = onDismissRequest) {
 
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -152,7 +151,7 @@ fun SettingsScreen(
             ) {
                 //Displays the thus-far entered bounds and the current input from the user
                 Text(
-                    text = "L: $stagedLowerBound, U: $tempUpperBound, Input: $input",
+                    text = "L: $tempLowerBound, U: $tempUpperBound, Input: $input",
                     fontSize = 2.em
                 )
                 //Numpad modified to allow for two inputs in succession
@@ -160,23 +159,19 @@ fun SettingsScreen(
                     onNumberClick = { if (input.length < 3) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (stagedLowerBound.isEmpty()) {
-                            stagedLowerBound = input
+                        if (tempLowerBound.isEmpty()) {
+                            tempLowerBound = input
                             input = ""
                         } else {
-                            val finalLower = stagedLowerBound.toDoubleOrNull()
-                            val finalUpper = input.toDoubleOrNull()
-
-                            if (finalLower != null && finalUpper != null) {
-                                healthServicesRepository.setAlertBounds(finalLower, finalUpper)
-
-                                tempLowerBound = finalLower.toInt().toString()
-                                tempUpperBound = finalUpper.toInt().toString()
-
-                                manualSet = false
-                            }
+                            tempUpperBound = input
+                            healthServicesRepository.setAlertBounds(
+                                tempLowerBound.toDouble(),
+                                tempUpperBound.toDouble()
+                            )
                             input = ""
-                            stagedLowerBound = ""
+                            tempLowerBound = ""
+                            tempUpperBound = ""
+                            manualSet = false
                         }
                     }
                 )
