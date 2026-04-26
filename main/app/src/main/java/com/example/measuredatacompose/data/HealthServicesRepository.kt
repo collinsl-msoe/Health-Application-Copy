@@ -31,9 +31,6 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -295,7 +292,7 @@ class HealthServicesRepository(private val context: Context) {
 
     private fun sendAlert(message: String) {
         alertQueue.add(message)
-        Messaging.sendStatus("alert: $message")
+        Messaging.sendAlert(message)
         repositoryScope.launch {
             _alerts.emit(message)
         }
