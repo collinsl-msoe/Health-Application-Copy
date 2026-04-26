@@ -44,10 +44,10 @@ object Messaging {
     @Volatile
     private var isConnecting = false
 
-    // Unique identifier for the physical watch (match Sim: e.g., "1")
-    private var watchId: String = "1"
-    // The employee ID this watch is currently assigned to (match Sim: e.g., "12" for Josh)
-    private var employeeId: String = "12" 
+    // Unique identifier for the physical watch (match Sim: e.g., "5")
+    private var watchId: String = "5"
+    // The employee ID this watch is currently assigned to (match Sim: e.g., "27")
+    private var employeeId: String = "27"
 
     // 10.0.2.2 is the special alias for the host machine's loopback in the Android Emulator
     private const val EMULATOR_HOST = "10.0.2.2"
@@ -173,8 +173,8 @@ object Messaging {
         synchronized(this) {
             retryJob?.cancel()
             retryJob = scope.launch {
-                Log.d(TAG, "Reconnection attempt scheduled in 60 seconds")
-                delay(60_000)
+                Log.d(TAG, "Reconnection attempt scheduled in 10 seconds")
+                delay(10_000)
                 appContext?.let { connect(it) }
             }
         }
@@ -238,6 +238,16 @@ object Messaging {
             payload = Json.encodeToJsonElement(status)
         )
         publish("watch/$watchId/status", Json.encodeToString(envelope))
+    }
+
+    fun sendAlert(alertMessage: String) {
+        val envelope = MqttEnvelope(
+            topic = "alert",
+            from = watchId,
+            to = "manager",
+            payload = Json.encodeToJsonElement(alertMessage)
+        )
+        publish("watch/$watchId/alert", Json.encodeToString(envelope))
     }
 
     fun sendHeartRateUpdate(heartRate: Int) {
