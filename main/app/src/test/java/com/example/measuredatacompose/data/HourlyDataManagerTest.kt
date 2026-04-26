@@ -52,7 +52,7 @@ class HourlyDataManagerTest {
         Assert.assertEquals(4.0, manager!!.get(11), 0.001)
         Assert.assertEquals(5.0, manager!!.get(12), 0.001)
 
-        // Test for hour with no data
+        // Test for hour with no bpmData
         Assert.assertThrows<IllegalArgumentException?>(
             IllegalArgumentException::class.java,
             ThrowingRunnable { manager!!.get(7) })
@@ -72,7 +72,7 @@ class HourlyDataManagerTest {
                 "11:00AM - 4 BPM\n" +
                 "12:00PM - 5 BPM\n"
         Assert.assertEquals(expected, manager.toString())
-        Assert.assertEquals("No data available", emptyManager.toString())
+        Assert.assertEquals("No bpmData available", emptyManager.toString())
     }
 
     companion object {

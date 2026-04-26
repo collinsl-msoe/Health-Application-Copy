@@ -59,8 +59,10 @@ fun SettingsScreen(
     var ageSet by remember { mutableStateOf(false) }
     var manualSet by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
-    var tempLowerBound by remember { mutableStateOf("") }
-    var tempUpperBound by remember { mutableStateOf("") }
+    var tempLowerBound by remember { mutableStateOf(healthServicesRepository.getAlertLowerBound().toInt().toString()) }
+    var tempUpperBound by remember { mutableStateOf(healthServicesRepository.getAlertUpperBound().toInt().toString()) }
+    var stagedLowerBound by remember {mutableStateOf("")}
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -115,7 +117,10 @@ fun SettingsScreen(
         //The popup for the age setting of the lower and upper alert bounds.
         Dialog(
             visible = ageSet,
-            onDismissRequest = onDismissRequest
+            onDismissRequest = {
+                ageSet = false
+                input = ""
+            }
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -142,7 +147,12 @@ fun SettingsScreen(
             }
         }
         //The popup that allows for the manual setting of the lower and upper alert bounds
-        Dialog(visible = manualSet, onDismissRequest = onDismissRequest) {
+        Dialog(visible = manualSet, onDismissRequest =  {
+                manualSet = false
+                input = ""
+                stagedLowerBound = ""
+            }
+        ) {
 
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -151,7 +161,7 @@ fun SettingsScreen(
             ) {
                 //Displays the thus-far entered bounds and the current input from the user
                 Text(
-                    text = "L: $tempLowerBound, U: $tempUpperBound, Input: $input",
+                    text = "L: $stagedLowerBound, U: $tempUpperBound, Input: $input",
                     fontSize = 2.em
                 )
                 //Numpad modified to allow for two inputs in succession
@@ -159,18 +169,20 @@ fun SettingsScreen(
                     onNumberClick = { if (input.length < 3) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (tempLowerBound.isEmpty()) {
-                            tempLowerBound = input
+                        if (stagedLowerBound.isEmpty()) {
+                            stagedLowerBound = input
                             input = ""
                         } else {
-                            tempUpperBound = input
-                            healthServicesRepository.setAlertBounds(
-                                tempLowerBound.toDouble(),
-                                tempUpperBound.toDouble()
-                            )
+                            val finalLower = stagedLowerBound.toDouble()
+                            val finalUpper = input.toDouble()
+
+                            healthServicesRepository.setAlertBounds(finalLower, finalUpper)
+
+                            tempLowerBound = finalLower.toInt().toString()
+                            tempUpperBound = finalUpper.toInt().toString()
+
                             input = ""
-                            tempLowerBound = ""
-                            tempUpperBound = ""
+                            stagedLowerBound = ""
                             manualSet = false
                         }
                     }

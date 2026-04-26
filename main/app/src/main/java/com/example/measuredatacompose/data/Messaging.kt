@@ -221,13 +221,13 @@ object Messaging {
         )
         
         val envelope = MqttEnvelope(
-            topic = "data",
+            topic = "bpmData",
             from = watchId,
             to = "manager",
             payload = Json.encodeToJsonElement(payload)
         )
 
-        publish("watch/$watchId/data", Json.encodeToString(envelope))
+        publish("watch/$watchId/bpmData", Json.encodeToString(envelope))
     }
 
     fun sendStatus(status: String) {

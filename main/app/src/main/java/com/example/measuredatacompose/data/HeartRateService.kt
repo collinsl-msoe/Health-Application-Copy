@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import com.example.measuredatacompose.MainActivity
 import com.example.measuredatacompose.MainApplication
 import com.example.measuredatacompose.R
 import com.example.measuredatacompose.TAG
@@ -68,7 +67,7 @@ class HeartRateService : Service() {
 
     private fun observeHeartRate() {
         serviceScope.launch {
-            repository.heartRateMeasureFlow().collect()
+            repository.measureFlow().collect()
         }
     }
 
@@ -82,7 +81,7 @@ class HeartRateService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Recording Heart Rate")
-            .setContentText("Collecting data in the background")
+            .setContentText("Collecting bpmData in the background")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
