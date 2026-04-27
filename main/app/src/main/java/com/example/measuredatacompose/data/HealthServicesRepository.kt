@@ -31,13 +31,13 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
-import com.example.measuredatacompose.presentation.MeasureDataViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,7 +78,7 @@ class HealthServicesRepository(private val context: Context) {
     private var lastSafetyAlertTime: Instant = Instant.EPOCH
     private var highImpactAlertSent = false
 
-    private val _hourlyUi = MutableStateFlow("No bpmData available")
+    private val _hourlyUi = MutableStateFlow("No data available")
     val hourlyUi: StateFlow<String> = _hourlyUi.asStateFlow()
 
     private val _isServiceRunning = MutableStateFlow(false)
@@ -113,20 +113,15 @@ class HealthServicesRepository(private val context: Context) {
         return (DataType.HEART_RATE_BPM in capabilities.supportedDataTypesMeasure)
     }
 
-    suspend fun hasStepsCapability(): Boolean {
-        val capabilities = measureClient.getCapabilitiesAsync().await()
-        return (DataType.STEPS_DAILY in capabilities.supportedDataTypesMeasure)
-    }
-
     // Switched to TYPE_NOTIFICATION for a shorter "chime" sound
     private val alertSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
     private val mp: MediaPlayer? = MediaPlayer.create(context, alertSound)
 
     /**
-     * Returns a cold flow of [MeasureMessage] containing heart rate bpmData.
+     * Returns a cold flow of [MeasureMessage] containing heart rate data.
      *
      * When the flow is collected, it registers a `MeasureCallback` to receive heart rate
-     * bpmData from Health Services. The callback is unregistered when the consuming coroutine is
+     * data from Health Services. The callback is unregistered when the consuming coroutine is
      * cancelled.
      *
      * The flow emits [MeasureMessage.MeasureData] containing a list of [Bpm] objects, or
@@ -138,9 +133,8 @@ class HealthServicesRepository(private val context: Context) {
      *
      * @return a [Flow] of [MeasureMessage]
      */
-    private val _measureFlow = callbackFlow {
-        var currentHeartRateAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
-        var currentStepsAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
+    private val _heartRateMeasureFlow = callbackFlow {
+        var currentAvailability: DataTypeAvailability = DataTypeAvailability.UNKNOWN
 
         val callback = object : MeasureCallback {
             override fun onAvailabilityChanged(
@@ -148,61 +142,41 @@ class HealthServicesRepository(private val context: Context) {
                 availability: Availability,
             ) {
                 if (availability is DataTypeAvailability) {
-                    if (dataType == DataType.HEART_RATE_BPM) {
-                        currentHeartRateAvailability = availability
-                        trySendBlocking(MeasureMessage.MeasureAvailability(dataType, currentHeartRateAvailability))
-                    } else if (dataType == DataType.STEPS_DAILY) {
-                        currentStepsAvailability = availability
-                        trySendBlocking(MeasureMessage.MeasureAvailability(dataType, currentStepsAvailability))
-                    }
-
+                    currentAvailability = availability
+                    trySendBlocking(MeasureMessage.MeasureAvailability(currentAvailability))
                 }
             }
 
             override fun onDataReceived(data: DataPointContainer) {
                 val bootTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
-
                 val bpmEvents = data.getData(DataType.HEART_RATE_BPM).map {
                     Bpm(
                         value = it.value,
                         timestamp = Instant.ofEpochMilli(bootTime + it.timeDurationFromBoot.toMillis()),
-                        availability = currentHeartRateAvailability,
-                        isAccurate = currentHeartRateAvailability == DataTypeAvailability.AVAILABLE,
-                        canRecord = true
+                        availability = currentAvailability,
+                        isAccurate = currentAvailability == DataTypeAvailability.AVAILABLE,
+                        canRecord = RecordingConfig.get()
                     )
                 }
-
-                val stepEvents = data.getData(DataType.STEPS_DAILY).map {
-                    Steps(
-                        value = it.value,
-                        availability = currentStepsAvailability,
-                        isAccurate = currentStepsAvailability == DataTypeAvailability.AVAILABLE,
-                        canRecord = true
-                    )
-                }
-
-                if (bpmEvents.isNotEmpty() || stepEvents.isNotEmpty()) {
-                    trySendBlocking(MeasureMessage.MeasureData(bpmEvents, stepEvents))
+                if (bpmEvents.isNotEmpty()) {
+                    trySendBlocking(MeasureMessage.MeasureData(bpmEvents))
                 }
             }
         }
 
-        Log.d(TAG, "Registering for Data")
+        Log.d(TAG, "Registering for data")
         measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, callback)
-        measureClient.registerMeasureCallback(DataType.STEPS_DAILY, callback)
-
 
         awaitClose {
-            Log.d(TAG, "Unregistering for Data")
+            Log.d(TAG, "Unregistering for data")
             runBlocking {
                 measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback).await()
-                measureClient.unregisterMeasureCallbackAsync(DataType.STEPS_DAILY, callback).await()
             }
         }
     }
         .onEach { message ->
             if (message is MeasureMessage.MeasureData) {
-                val bpmEvents = message.bpmData
+                val bpmEvents = message.data
 
                 // Disk I/O handled by BpmDataManager
                 bpmDataManager.writeHeartRateData(bpmEvents)
@@ -223,6 +197,13 @@ class HealthServicesRepository(private val context: Context) {
                 val averageBpm = bpmDataManager.dailyAverage
 
                 if (latestBpm != null && averageBpm != null) {
+                    // Publish to MQTT broker for manager portal integration
+                    Messaging.sendHeartRateUpdate(latestBpm.toInt())
+                    Messaging.sendHealthData(
+                        heartRate = latestBpm, 
+                        timestamp = latestBpmPoint.timestamp.toEpochMilli()
+                    )
+
                     val now = Instant.now()
                     if (isHeartRateInAlertRange(latestBpm)
                         && (Duration.between(lastSafetyAlertTime, now) > Duration.ofMinutes(2))) {
@@ -251,9 +232,9 @@ class HealthServicesRepository(private val context: Context) {
         )
 
     /**
-     * Returns the hot flow of heart rate bpmData.
+     * Returns the hot flow of heart rate data.
      */
-    fun measureFlow(): Flow<MeasureMessage> = _measureFlow
+    fun heartRateMeasureFlow(): Flow<MeasureMessage> = _heartRateMeasureFlow
 
     fun isHeartRateInAlertRange(latest: Double): Boolean {
         return latest !in alertLowerBound..alertUpperBound
@@ -302,10 +283,6 @@ class HealthServicesRepository(private val context: Context) {
         return alertUpperBound
     }
 
-    fun getAlertLowerBound(): Double {
-        return alertLowerBound
-    }
-
     fun safetyAlert(latest: Double, average: Double) {
         val type = if (latest > average) "High" else "Low"
         val message = "$type HR Alert: $latest (Avg: ${average.toInt()})"
@@ -315,6 +292,7 @@ class HealthServicesRepository(private val context: Context) {
 
     private fun sendAlert(message: String) {
         alertQueue.add(message)
+        Messaging.sendAlert(message)
         repositoryScope.launch {
             _alerts.emit(message)
         }
@@ -332,7 +310,19 @@ class HealthServicesRepository(private val context: Context) {
         val vibrator = context.getSystemService(Vibrator::class.java)
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
         try {
-            mp?.start()
+            mp?.let {
+                if (it.isPlaying) {
+                    it.pause()
+                    it.seekTo(0)
+                }
+                it.start()
+                // Auto-stop after a short delay to ensure it doesn't play indefinitely 
+                // if it's a long sound or somehow looping.
+                repositoryScope.launch {
+                    delay(3000)
+                    stopAlertSound()
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error playing alert sound", e)
         }
@@ -351,13 +341,13 @@ class HealthServicesRepository(private val context: Context) {
 
     //Made this function a cancellable job to prevent ANRs
     private var refreshJob: Job? = null
-    private fun refreshHourlyUi() {refreshJob?.cancel()
+    private fun refreshHourlyUi() {
+        refreshJob?.cancel()
         refreshJob = repositoryScope.launch {
             val heartRateData = bpmDataManager.getHeartRateData()
             _hourlyUi.value = if (heartRateData.isEmpty()) {
-                "No bpmData available"
+                "No data available"
             } else {
-                // Your logic here
                 HourlyDataManager(heartRateData.toMutableList()).toString()
             }
         }
@@ -369,12 +359,23 @@ data class HighImpactState(
     val burstDuration: Duration = Duration.ZERO
 )
 
-sealed class MeasureMessage {
-    class MeasureAvailability(val type: DataType<*,*>, val availability: DataTypeAvailability) : MeasureMessage()
-    class MeasureData(val bpmData: List<Bpm>, val stepsData: List<Steps>) : MeasureMessage()
-}
-
 data class GoalTargets(
     val stepGoalTarget: Int = 10000,
     val highImpactGoalMinutes: Int = 30
 )
+
+sealed class MeasureMessage {
+    class MeasureAvailability(val availability: DataTypeAvailability) : MeasureMessage()
+    class MeasureData(val data: List<Bpm>) : MeasureMessage()
+}
+
+/**
+ * Global configuration for recording data.
+ * This is moved out of the ViewModel to avoid ExceptionInInitializerError 
+ * when accessed from background threads.
+ */
+object RecordingConfig {
+    private var canRecord: Boolean = false
+    fun get(): Boolean = canRecord
+    fun set(value: Boolean) { canRecord = value }
+}
