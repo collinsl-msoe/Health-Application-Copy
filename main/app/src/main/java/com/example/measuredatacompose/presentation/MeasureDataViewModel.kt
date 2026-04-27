@@ -64,7 +64,7 @@ class MeasureDataViewModel(
         .onEach { message ->
             when (message) {
                 is MeasureMessage.MeasureData -> {
-                    message.bpmData.lastOrNull()?.let { bpm ->
+                    message.data.lastOrNull()?.let { bpm ->
                         hr.doubleValue = bpm.value ?: 0.0
                         heartRateAvailability.value = bpm.availability
                         dailyAverage.value = healthServicesRepository.bpmDataManager.dailyAverage
