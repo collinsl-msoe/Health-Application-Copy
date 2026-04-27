@@ -204,17 +204,20 @@ class HealthServicesRepository(private val context: Context) {
                 val bpmEvents = message.data // REVERTED: renamed from bpmData to data
 
                 // Disk I/O handled by BpmDataManager
-                bpmDataManager.writeHeartRateData(bpmEvents)
-                bpmDataManager.trackDailyBPMAverage(bpmEvents)
-                bpmDataManager.trackHighImpactActivity(bpmEvents)
+                if (bpmEvents.isNotEmpty()) {
+                    bpmDataManager.writeHeartRateData(bpmEvents)
+                    bpmDataManager.trackDailyBPMAverage(bpmEvents)
+                    bpmDataManager.trackHighImpactActivity(bpmEvents)
 
 
-                _highImpactState.value = HighImpactState(
-                    totalDailyDuration = bpmDataManager.totalDailyHIDuration,
-                    burstDuration = bpmDataManager.burstHIDuration
-                )
+                    _highImpactState.value = HighImpactState(
+                        totalDailyDuration = bpmDataManager.totalDailyHIDuration,
+                        burstDuration = bpmDataManager.burstHIDuration
+                    )
 
-                refreshHourlyUi()
+                    refreshHourlyUi()
+
+                }
 
                 //Alert Logic
                 val latestBpmPoint = bpmEvents.lastOrNull { it.isAccurate }
