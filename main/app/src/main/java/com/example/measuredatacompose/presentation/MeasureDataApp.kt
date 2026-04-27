@@ -54,9 +54,10 @@ fun MeasureDataApp(
                 ),
             )
 
-            val heartRateMessage by viewModel.heartRateMessage.collectAsStateWithLifecycle()
+            val dataMessage by viewModel.dataMessage.collectAsStateWithLifecycle()
             val hr by viewModel.hr
-            val availability by viewModel.availability
+            val heartRateAvailability by viewModel.heartRateAvailability
+            val stepsAvailability by viewModel.stepsAvailability
             val uiState by viewModel.uiState
             val isRunning by healthServicesRepository.isServiceRunning.collectAsState()
             val alertMessage by viewModel.alertMessage
@@ -99,7 +100,8 @@ fun MeasureDataApp(
                                 0 -> MeasureDataScreen(
                                     hr = hr,
                                     dailyAverage = dailyAverage,
-                                    availability = availability,
+                                    heartRateAvailability = heartRateAvailability,
+                                    stepsAvailability = stepsAvailability,
                                     alertMessage = alertMessage,
                                     onDismissAlert = { viewModel.dismissAlert() }
                                 )

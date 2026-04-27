@@ -113,7 +113,7 @@ class BpmDataManager(private val directory: File,
     }
 
     //Fixed a logic error in this function so that bursts are tracked accurately
-    //Put tracking and saving high impact data into the same function
+    //Put tracking and saving high impact bpmData into the same function
     fun trackHighImpactActivity(heartRateBPM: List<Bpm>) {
         heartRateBPM.forEach { current ->
             if (previous != null) {
