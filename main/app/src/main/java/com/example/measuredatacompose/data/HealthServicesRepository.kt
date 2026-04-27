@@ -31,7 +31,6 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import com.example.measuredatacompose.TAG
-import com.example.measuredatacompose.presentation.MeasureDataViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -202,7 +201,7 @@ class HealthServicesRepository(private val context: Context) {
     }
         .onEach { message ->
             if (message is MeasureMessage.MeasureData) {
-                val bpmEvents = message.bpmData
+                val bpmEvents = message.data // REVERTED: renamed from bpmData to data
 
                 // Disk I/O handled by BpmDataManager
                 bpmDataManager.writeHeartRateData(bpmEvents)
@@ -223,6 +222,13 @@ class HealthServicesRepository(private val context: Context) {
                 val averageBpm = bpmDataManager.dailyAverage
 
                 if (latestBpm != null && averageBpm != null) {
+                    // Publish to MQTT broker for manager portal integration
+                    Messaging.sendHeartRateUpdate(latestBpm.toInt())
+                    Messaging.sendHealthData(
+                        heartRate = latestBpm,
+                        timestamp = latestBpmPoint.timestamp.toEpochMilli()
+                    )
+
                     val now = Instant.now()
                     if (isHeartRateInAlertRange(latestBpm)
                         && (Duration.between(lastSafetyAlertTime, now) > Duration.ofMinutes(2))) {
@@ -315,6 +321,7 @@ class HealthServicesRepository(private val context: Context) {
 
     private fun sendAlert(message: String) {
         alertQueue.add(message)
+        Messaging.sendAlert(message)
         repositoryScope.launch {
             _alerts.emit(message)
         }
@@ -332,7 +339,13 @@ class HealthServicesRepository(private val context: Context) {
         val vibrator = context.getSystemService(Vibrator::class.java)
         vibrator?.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
         try {
-            mp?.start()
+            mp?.let {
+                if (it.isPlaying) {
+                    it.pause()
+                    it.seekTo(0)
+                }
+                it.start()
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error playing alert sound", e)
         }
@@ -351,13 +364,13 @@ class HealthServicesRepository(private val context: Context) {
 
     //Made this function a cancellable job to prevent ANRs
     private var refreshJob: Job? = null
-    private fun refreshHourlyUi() {refreshJob?.cancel()
+    private fun refreshHourlyUi() {
+        refreshJob?.cancel()
         refreshJob = repositoryScope.launch {
             val heartRateData = bpmDataManager.getHeartRateData()
             _hourlyUi.value = if (heartRateData.isEmpty()) {
                 "No bpmData available"
             } else {
-                // Your logic here
                 HourlyDataManager(heartRateData.toMutableList()).toString()
             }
         }
@@ -371,7 +384,7 @@ data class HighImpactState(
 
 sealed class MeasureMessage {
     class MeasureAvailability(val type: DataType<*,*>, val availability: DataTypeAvailability) : MeasureMessage()
-    class MeasureData(val bpmData: List<Bpm>, val stepsData: List<Steps>) : MeasureMessage()
+    class MeasureData(val data: List<Bpm>, val stepsData: List<Steps>) : MeasureMessage() // REVERTED: bpmData -> data
 }
 
 data class GoalTargets(
