@@ -21,6 +21,7 @@ import com.example.measuredatacompose.data.HealthServicesRepository
 const val TAG = "Measure Data Sample"
 val PERMISSIONS = listOf(
     android.Manifest.permission.BODY_SENSORS,
+    android.Manifest.permission.ACTIVITY_RECOGNITION,
     android.Manifest.permission.FOREGROUND_SERVICE_HEALTH
 )
 

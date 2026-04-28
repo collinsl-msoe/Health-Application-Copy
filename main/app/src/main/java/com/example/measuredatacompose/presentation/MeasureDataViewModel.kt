@@ -19,6 +19,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -40,8 +41,11 @@ class MeasureDataViewModel(
 ) : ViewModel() {
     val enabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
     val hr = mutableDoubleStateOf(0.0)
-    val availability: MutableState<DataTypeAvailability> =
+    val heartRateAvailability: MutableState<DataTypeAvailability> =
         mutableStateOf(DataTypeAvailability.UNKNOWN)
+    val stepsAvailability: MutableState<DataTypeAvailability> =
+        mutableStateOf(DataTypeAvailability.UNKNOWN)
+
     val uiState: MutableState<UiState> = mutableStateOf(UiState.Startup)
 
     val alertMessage: MutableState<String?> = mutableStateOf(null)
@@ -50,25 +54,34 @@ class MeasureDataViewModel(
     val hourlyUi: StateFlow<String> = healthServicesRepository.hourlyUi
     val dailyAverage = mutableStateOf<Double?>(null)
 
-    // TODO: Replace with actual step count source when available.
     val stepCount = mutableIntStateOf(0)
 
     val stepGoalTarget = mutableIntStateOf(10000)
     val highImpactGoalMinutes = mutableIntStateOf(30)
 
-    //Fixed the data collection flow so that the UI can keep up with the background service
-    val heartRateMessage: StateFlow<MeasureMessage?> = healthServicesRepository.heartRateMeasureFlow()
-        .onEach { measureMessage ->
-            when (measureMessage) {
+    //Fixed the bpmData collection flow so that the UI can keep up with the background service
+    val dataMessage: StateFlow<MeasureMessage?> = healthServicesRepository.measureFlow()
+        .onEach { message ->
+            when (message) {
                 is MeasureMessage.MeasureData -> {
-                    measureMessage.data.lastOrNull()?.let { bpm ->
+                    message.data.lastOrNull()?.let { bpm ->
                         hr.doubleValue = bpm.value ?: 0.0
-                        availability.value = bpm.availability
+                        heartRateAvailability.value = bpm.availability
                         dailyAverage.value = healthServicesRepository.bpmDataManager.dailyAverage
+                    }
+
+                    // Accumulate steps deltas
+                    message.stepsData.forEach { steps ->
+                        stepCount.intValue += steps.value.toInt()
+                        stepsAvailability.value = steps.availability
                     }
                 }
                 is MeasureMessage.MeasureAvailability -> {
-                    availability.value = measureMessage.availability
+                    if (message.type == DataType.HEART_RATE_BPM){
+                        heartRateAvailability.value = message.availability
+                    } else if (message.type == DataType.STEPS) {
+                        stepsAvailability.value = message.availability
+                    }
                 }
             }
         }
@@ -98,40 +111,10 @@ class MeasureDataViewModel(
             }
         }
 
-//        viewModelScope.launch {
-//            enabled.collect { isEnabled ->
-//                if (isEnabled) {
-//                    healthServicesRepository.heartRateMeasureFlow()
-//                        .takeWhile { enabled.value }
-//                        .collect { measureMessage ->
-//                            when (measureMessage) {
-//                                is MeasureMessage.MeasureData -> {
-//                                    measureMessage.data.lastOrNull()?.let { bpm ->
-//                                        hr.doubleValue = bpm.value ?: 0.0
-//                                        availability.value = bpm.availability
-//                                        dailyAverage.value = healthServicesRepository.bpmDataManager.dailyAverage
-//                                    }
-//                                }
-//                                is MeasureMessage.MeasureAvailability -> {
-//                                    availability.value = measureMessage.availability
-//                                }
-//                            }
-//                        }
-//                }
-//            }
-//        }
-
         viewModelScope.launch {
             healthServicesRepository.alerts.collect { message ->
                 alertMessage.value = message
             }
-        }
-    }
-
-    fun toggleEnabled() {
-        enabled.value = !enabled.value
-        if (!enabled.value) {
-            availability.value = DataTypeAvailability.UNKNOWN
         }
     }
 
