@@ -13,6 +13,17 @@ This layer is responsible for abstracting the data source from the rest of the a
 
 # Version Log - MeasureDataCompose App
 
+## v3.0.0
+
+### New Features
+*   **Enhanced Navigation:** Implemented a multi-page pager interface (Vertical and Horizontal) for better accessibility of different metrics.
+*   **Key Metrics & Goals:** Added a dedicated screen to track and set goals for Step Count and High-Impact Activity duration.
+*   **High-Impact Activity Tracking:** New screen to monitor daily high-impact duration and recent activity bursts.
+*   **Hourly Heart Rate Data:** Added a visualization screen for tracking heart rate trends throughout the day.
+*   **Settings Interface:** Integrated a settings menu with a custom Numpad for configuring user data and toggling services.
+*   **Foreground Service Integration:** Migrated heart rate monitoring to a persistent foreground service (`HeartRateService`) for more reliable data collection.
+*   **MQTT Messaging:** Integrated a messaging system for remote data reporting and monitoring.
+
 ## v2.0.0 (Latest)
 
 ### New Features
@@ -116,7 +127,8 @@ git push -uf origin main
 
 - Delayed Sensor Initialization Or Not Reading: There is a ~10-second delay on startup before BPM data displays. This was orginally by design, but the code for that delay has now been removed. The current issue may be partially due to the WhileSubscribed(5000) strategy in the Repository, which only starts the sensor after the UI is fully loaded. However, there is still a delay between when the UI is loaded and the sensor starts reading. Other users have reported issues with the sensor not reading at all.
 - UI Blocking on Startup: The uiState check in MeasureDataApp is a blocking check (if (uiState == UiState.Supported)). If hasHeartRateCapability() takes long to resolve, the user sees a blank screen or a "Startup" state before the Pagers are even initialized.
-- Continuous Alert Triggering: Once a heart rate is out of range, the app triggers a new haptic vibration and UI alert for every single data point received, rather than once per "event." This results in a non-stop stream of vibrations and popups until the heart rate returns to the normal range.
+- Goal Tracking Limitations: While Step Goals can be configured in the UI, active step tracking and messaging-based updates for these metrics are not yet working properly.
+- Input Validation: The age input field in the settings screen does not accept non-sensical values (e.g., 999), but it does not provide a warning to the user who enters those values. Further, the lower bound can be set above the upper bound for the manual range specification.
 
 ## Authors 
 
