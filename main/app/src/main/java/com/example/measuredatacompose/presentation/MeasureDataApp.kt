@@ -94,12 +94,12 @@ fun MeasureDataApp(
             if (uiState == UiState.Supported) {
                 VerticalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().rotate(rotation)
                 ) { page ->
                     when (page) {
                         0 -> HorizontalPager(
                             state = rememberPagerState(pageCount = { 4 }),
-                            modifier = Modifier.fillMaxSize().rotate(rotation)
+                            modifier = Modifier.fillMaxSize()
                         ) { page2 ->
                             when (page2) {
                                 0 -> MeasureDataScreen(
@@ -134,7 +134,7 @@ fun MeasureDataApp(
                         }
                         1 -> HorizontalPager(
                             state = rememberPagerState(pageCount = { 1 }),
-                            modifier = Modifier.fillMaxSize().rotate(rotation)
+                            modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
                                 0 -> SettingsScreen({viewModel.dismissAlert()},
