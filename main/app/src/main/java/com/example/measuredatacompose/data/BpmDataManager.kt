@@ -29,7 +29,7 @@ class BpmDataManager(private val directory: File,
     private var previous: Bpm? = null
     var totalDailyHIDuration = Duration.ZERO
     var burstHIDuration = Duration.ZERO
-
+    var lastHIState = System.currentTimeMillis()
     private var dailyBPMSum = 0.0
     private var dailySampleCount = 0
     var dailyAverage: Double? = null
@@ -124,6 +124,7 @@ class BpmDataManager(private val directory: File,
                 if (isPrevHigh && isCurrentHigh && duration <= Duration.ofSeconds(5)) {
                     totalDailyHIDuration += duration
                     burstHIDuration += duration
+                    lastHIState = System.currentTimeMillis()
                 } else if (isCurrentHigh) {
                     burstHIDuration = Duration.ZERO
                 }

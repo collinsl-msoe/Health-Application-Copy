@@ -17,6 +17,7 @@ package com.example.measuredatacompose.presentation
 
 import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -137,9 +138,19 @@ fun MeasureDataApp(
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
-                                0 -> SettingsScreen({viewModel.dismissAlert()},
-                                    healthServicesRepository,
-                                    isRunning, isFlipped, onFlipChange = {isFlipped = it})
+                                0 -> {
+                                    LazyColumn(modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        item {
+                                            SettingsScreen(
+                                                { viewModel.dismissAlert() },
+                                                healthServicesRepository,
+                                                isRunning,
+                                                isFlipped,
+                                                onFlipChange = { isFlipped = it })
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

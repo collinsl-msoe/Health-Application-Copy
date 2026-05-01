@@ -201,7 +201,8 @@ class HealthServicesRepository(private val context: Context) {
                     Messaging.sendHeartRateUpdate(latestBpm.toInt())
                     Messaging.sendHealthData(
                         heartRate = latestBpm, 
-                        timestamp = latestBpmPoint.timestamp.toEpochMilli()
+                        timestamp = latestBpmPoint.timestamp.toEpochMilli(),
+                        readiness = calculateReadiness()
                     )
 
                     val now = Instant.now()
@@ -351,6 +352,11 @@ class HealthServicesRepository(private val context: Context) {
                 HourlyDataManager(heartRateData.toMutableList()).toString()
             }
         }
+    }
+    private fun calculateReadiness(): Int{
+        val elapsedTime = SystemClock.elapsedRealtime()
+        return ((System.currentTimeMillis() - bpmDataManager.lastHIState) / 3000).toInt()
+            .coerceAtMost(100)
     }
 }
 
