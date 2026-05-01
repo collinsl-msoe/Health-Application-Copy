@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -47,13 +48,14 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HeartRateService
+import com.example.measuredatacompose.presentation.MeasureDataApp
 import com.example.measuredatacompose.theme.MeasureDataTheme
 
 @Composable
 fun SettingsScreen(
     onDismissRequest: () -> Unit,
     healthServicesRepository: HealthServicesRepository,
-    isRunning: Boolean
+    isRunning: Boolean, isFlipped: Boolean, onFlipChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     var ageSet by remember { mutableStateOf(false) }
@@ -84,6 +86,16 @@ fun SettingsScreen(
         ) {
             Text(
                 text = "Background Data Collection"
+            )
+        }
+        CheckboxButton(
+            checked = isFlipped,
+            onCheckedChange = { checked ->
+                    onFlipChange(checked)
+            }
+        ) {
+            Text(
+                text = "Flip Screen"
             )
         }
         Text(

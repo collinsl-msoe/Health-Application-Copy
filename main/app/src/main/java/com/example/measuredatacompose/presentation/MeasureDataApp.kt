@@ -21,7 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +47,8 @@ import com.google.accompanist.permissions.rememberMultiplePermissionsState
 fun MeasureDataApp(
     healthServicesRepository: HealthServicesRepository,
 ) {
+    var isFlipped by remember {mutableStateOf(false)}
+    val rotation = if (isFlipped) 180f else 0f
     val context = LocalContext.current
     MeasureDataTheme {
         AppScaffold(
@@ -93,7 +99,7 @@ fun MeasureDataApp(
                     when (page) {
                         0 -> HorizontalPager(
                             state = rememberPagerState(pageCount = { 4 }),
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize().rotate(rotation)
                         ) { page2 ->
                             when (page2) {
                                 0 -> MeasureDataScreen(
@@ -128,12 +134,12 @@ fun MeasureDataApp(
                         }
                         1 -> HorizontalPager(
                             state = rememberPagerState(pageCount = { 1 }),
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize().rotate(rotation)
                         ) { page ->
                             when (page) {
                                 0 -> SettingsScreen({viewModel.dismissAlert()},
                                     healthServicesRepository,
-                                    isRunning)
+                                    isRunning, isFlipped, onFlipChange = {isFlipped = it})
                             }
                         }
                     }
