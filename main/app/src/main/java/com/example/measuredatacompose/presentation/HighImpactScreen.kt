@@ -21,6 +21,7 @@ import java.time.Duration
 fun HighImpactScreen(
     totalDailyHIDuration: Duration,
     burstHIDuration: Duration,
+    vibrationExposure: Duration,
 ) {
     Column(
         modifier = Modifier
@@ -30,26 +31,38 @@ fun HighImpactScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
+            text = "Vibration Exposure",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.Yellow,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            modifier = Modifier.padding(bottom = 8.dp),
+            text = vibrationExposure.formatClock(),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+
+        Text(
             text = "Last High Impact Burst",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.secondary,
             textAlign = TextAlign.Center
         )
         Text(
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(bottom = 8.dp),
             text = burstHIDuration.formatClock(),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
 
         Text(
-            text = "Total High Impact Activity Today",
+            text = "Total High Impact Activity",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.secondary,
             textAlign = TextAlign.Center
         )
         Text(
-            modifier = Modifier.padding(top = 8.dp),
             text = totalDailyHIDuration.formatClock(),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
@@ -67,7 +80,8 @@ fun HighImpactScreenPreview() {
     MeasureDataTheme {
         HighImpactScreen(
             totalDailyHIDuration = Duration.ofSeconds(10),
-            burstHIDuration = Duration.ofSeconds(5)
+            burstHIDuration = Duration.ofSeconds(5),
+            vibrationExposure = Duration.ofMinutes(2)
         )
     }
 }
