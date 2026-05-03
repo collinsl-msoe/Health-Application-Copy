@@ -18,11 +18,16 @@ package com.example.measuredatacompose.presentation
 import android.content.Intent
 import android.util.Log
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -44,6 +49,8 @@ import com.google.accompanist.permissions.rememberMultiplePermissionsState
 fun MeasureDataApp(
     healthServicesRepository: HealthServicesRepository,
 ) {
+    var isFlipped by remember {mutableStateOf(false)}
+    val rotation = if (isFlipped) 180f else 0f
     val context = LocalContext.current
     MeasureDataTheme {
         AppScaffold(
@@ -93,7 +100,7 @@ fun MeasureDataApp(
             if (uiState == UiState.Supported) {
                 VerticalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().rotate(rotation)
                 ) { page ->
                     when (page) {
                         0 -> HorizontalPager(
@@ -138,9 +145,19 @@ fun MeasureDataApp(
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
-                                0 -> SettingsScreen({viewModel.dismissAlert()},
-                                    healthServicesRepository,
-                                    isRunning)
+                                0 -> {
+                                    LazyColumn(modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        item {
+                                            SettingsScreen(
+                                                { viewModel.dismissAlert() },
+                                                healthServicesRepository,
+                                                isRunning,
+                                                isFlipped,
+                                                onFlipChange = { isFlipped = it })
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

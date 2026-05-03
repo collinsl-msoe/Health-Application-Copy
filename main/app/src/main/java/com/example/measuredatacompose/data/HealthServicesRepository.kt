@@ -293,8 +293,9 @@ class HealthServicesRepository(private val context: Context) {
                 if (latestBpm != null && averageBpm != null) {
                     // Publish to MQTT broker for manager portal integration
                     Messaging.sendHealthData(
-                        heartRate = latestBpm,
-                        timestamp = latestBpmPoint.timestamp.toEpochMilli()
+                        heartRate = latestBpm, 
+                        timestamp = latestBpmPoint.timestamp.toEpochMilli(),
+                        readiness = calculateReadiness()
                     )
 
                     val now = Instant.now()
@@ -309,7 +310,7 @@ class HealthServicesRepository(private val context: Context) {
                 // this prevents us from sending a stream of the same alert to the manager portal
                 if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
                     if (!highImpactAlertSent) {
-                        sendAlert("Unsafe Activity detected!")
+                        sendAlert("High Impact Activity detected!")
                         triggerAlertSideEffects()
                         highImpactAlertSent = true
                     }
@@ -442,6 +443,11 @@ class HealthServicesRepository(private val context: Context) {
                 HourlyDataManager(heartRateData.toMutableList()).toString()
             }
         }
+    }
+    //Calculates the time since the last HI state and slowly increases from 0 to 100 over the course of 5 minutes since the last HI state
+    private fun calculateReadiness(): Int{
+        return ((System.currentTimeMillis() - bpmDataManager.lastHIState) / 3000).toInt()
+            .coerceAtMost(100)
     }
 }
 

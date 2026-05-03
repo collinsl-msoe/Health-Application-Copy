@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -47,13 +48,14 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HeartRateService
+import com.example.measuredatacompose.presentation.MeasureDataApp
 import com.example.measuredatacompose.theme.MeasureDataTheme
 
 @Composable
 fun SettingsScreen(
     onDismissRequest: () -> Unit,
     healthServicesRepository: HealthServicesRepository,
-    isRunning: Boolean
+    isRunning: Boolean, isFlipped: Boolean, onFlipChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     var ageSet by remember { mutableStateOf(false) }
@@ -86,6 +88,16 @@ fun SettingsScreen(
         ) {
             Text(
                 text = "Background Data Collection"
+            )
+        }
+        CheckboxButton(
+            checked = isFlipped,
+            onCheckedChange = { checked ->
+                    onFlipChange(checked)
+            }
+        ) {
+            Text(
+                text = "Flip Screen"
             )
         }
         Text(
@@ -132,16 +144,19 @@ fun SettingsScreen(
                 )
                 //Numpad simplified to close after only one input
                 Numpad(
-                    onNumberClick = { if (input.length < 3) input += it.toString() },
+                    //Ensures the input cannot start with 0, and is at max 2 digits
+                    onNumberClick = { if ((input.isEmpty() && it != 0) || input.length == 1) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (input.isNotEmpty() && input.toInt() <= 100) {
+                        if (input.isNotEmpty() && input.toInt() >= 13) {
                             healthServicesRepository.setAlertBounds(input.toInt())
-                            tempLowerBound = if(input.toInt() >= 13) "60" else "75"
-                            tempUpperBound = (220 - input.toInt()).toString()
+                            input = ""
+                            ageSet = false
+                        } else if (input.isNotEmpty()) {
+                            input = ""
+                        } else {
+                            ageSet = false
                         }
-                        ageSet = false
-                        input = ""
                     }
                 )
             }
@@ -166,25 +181,27 @@ fun SettingsScreen(
                 )
                 //Numpad modified to allow for two inputs in succession
                 Numpad(
-                    onNumberClick = { if (input.length < 3) input += it.toString() },
+                    //Ensures the input cannot start with 0, is at max 3 digits, and if it is three digits, it has to start with 1 or 2
+                    onNumberClick = { if ((input.isEmpty() && it != 0) || (input.length == 2 && (input.startsWith("1")) || input.startsWith("2")) || input.length == 1) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (stagedLowerBound.isEmpty()) {
-                            stagedLowerBound = input
+                        if (!input.isEmpty() && tempLowerBound.isEmpty() && input.toInt() >= 60 && input.toInt() <= 100) {
+                            tempLowerBound = input
                             input = ""
-                        } else {
-                            val finalLower = stagedLowerBound.toDouble()
-                            val finalUpper = input.toDouble()
-
-                            healthServicesRepository.setAlertBounds(finalLower, finalUpper)
-
-                            tempLowerBound = finalLower.toInt().toString()
-                            tempUpperBound = finalUpper.toInt().toString()
-
+                        } else if (!input.isEmpty() && !tempLowerBound.isEmpty() && input.toInt() > tempLowerBound.toInt() && input.toInt() <= 200){
+                            tempUpperBound = input
+                            healthServicesRepository.setAlertBounds(
+                                tempLowerBound.toDouble(),
+                                tempUpperBound.toDouble()
+                            )
                             input = ""
                             stagedLowerBound = ""
                             manualSet = false
-                        }
+                        } else if (tempLowerBound.isEmpty() && input.isEmpty()){
+                            manualSet = false
+                        } else {
+                        input = ""
+                    }
                     }
                 )
             }
