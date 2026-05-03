@@ -252,16 +252,6 @@ object Messaging {
         publish("watch/$watchId/alert", Json.encodeToString(envelope))
     }
 
-    fun sendHeartRateUpdate(heartRate: Int) {
-        val envelope = MqttEnvelope(
-            topic = "heart_rate_data",
-            from = watchId,
-            to = "manager",
-            payload = Json.encodeToJsonElement(heartRate)
-        )
-        publish("watch/$watchId/heart_rate_data", Json.encodeToString(envelope))
-    }
-
     private fun publish(topic: String, jsonPayload: String) {
         startTerminationTimer()
 

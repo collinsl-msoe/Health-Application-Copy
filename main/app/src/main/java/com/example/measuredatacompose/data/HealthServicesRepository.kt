@@ -292,7 +292,6 @@ class HealthServicesRepository(private val context: Context) {
 
                 if (latestBpm != null && averageBpm != null) {
                     // Publish to MQTT broker for manager portal integration
-                    Messaging.sendHeartRateUpdate(latestBpm.toInt())
                     Messaging.sendHealthData(
                         heartRate = latestBpm,
                         timestamp = latestBpmPoint.timestamp.toEpochMilli()
