@@ -310,7 +310,7 @@ class HealthServicesRepository(private val context: Context) {
                 // this prevents us from sending a stream of the same alert to the manager portal
                 if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
                     if (!highImpactAlertSent) {
-                        sendAlert("High Impact Activity detected!")
+                        sendAlert("Unsafe Activity detected!")
                         triggerAlertSideEffects()
                         highImpactAlertSent = true
                     }
