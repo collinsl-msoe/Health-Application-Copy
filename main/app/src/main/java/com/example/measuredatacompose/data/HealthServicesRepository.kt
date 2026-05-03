@@ -16,6 +16,10 @@
 package com.example.measuredatacompose.data
 
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.SystemClock
@@ -53,6 +57,7 @@ import kotlinx.coroutines.runBlocking
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.math.sqrt
 
 /**
  * Entry point for [HealthServicesClient] APIs. This also provides suspend functions around
@@ -63,6 +68,8 @@ class HealthServicesRepository(private val context: Context) {
     private val measureClient = healthServicesClient.measureClient
 
     val bpmDataManager = BpmDataManager(context.filesDir, this)
+    val vibrationDataManager = VibrationDataManager(context.filesDir)
+
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val goalTargetsFile = java.io.File(context.filesDir, "goalTargets.txt")
@@ -83,6 +90,9 @@ class HealthServicesRepository(private val context: Context) {
     private val _isServiceRunning = MutableStateFlow(false)
     val isServiceRunning: StateFlow<Boolean> = _isServiceRunning.asStateFlow()
 
+    private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val vibrationThreshold = 0.8
+
     //Changes the service running state
     fun setServiceRunning(running: Boolean) {
         _isServiceRunning.value = running
@@ -97,9 +107,11 @@ class HealthServicesRepository(private val context: Context) {
         repositoryScope.launch {
             bpmDataManager.reloadDailyRunningCount()
             bpmDataManager.reloadHighImpactInfo()
+            vibrationDataManager.reloadVibrationData()
             _highImpactState.value = HighImpactState(
                 totalDailyDuration = bpmDataManager.totalDailyHIDuration,
-                burstDuration = bpmDataManager.burstHIDuration
+                burstDuration = bpmDataManager.burstHIDuration,
+                vibrationExposure = vibrationDataManager.totalDailyVibrationDuration
             )
         }
         repositoryScope.launch(Dispatchers.IO) {
@@ -120,6 +132,60 @@ class HealthServicesRepository(private val context: Context) {
     // Switched to TYPE_NOTIFICATION for a shorter "chime" sound
     private val alertSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
     private val mp: MediaPlayer? = MediaPlayer.create(context, alertSound)
+
+    /**
+     * Returns a cold flow of vibration data from the accelerometer.
+     */
+    val vibrationFlow: Flow<VibrationData> = callbackFlow {
+        Log.i("VIBRATION_DEBUG", "VibrationFlow: callbackFlow STARTED")
+        
+        val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+        if (sensor == null) {
+            Log.e("VIBRATION_DEBUG", "VibrationFlow: Linear acceleration sensor NOT AVAILABLE")
+            close()
+            return@callbackFlow
+        }
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent?) {
+                event?.let {
+                    val magnitude = sqrt(
+                        it.values[0] * it.values[0] +
+                                it.values[1] * it.values[1] +
+                                it.values[2] * it.values[2]
+                    ).toDouble()
+                    // Log raw magnitude for debugging
+                    //Log.i("VIBRATION_DEBUG", "RAW VIBRATION: $magnitude")
+                    trySendBlocking(VibrationData(magnitude, Instant.now()))
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+
+        Log.i("VIBRATION_DEBUG", "VibrationFlow: Registering sensor listener (NORMAL)")
+        val registered = sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        Log.i("VIBRATION_DEBUG", "VibrationFlow: Registration result = $registered")
+
+        awaitClose {
+            Log.i("VIBRATION_DEBUG", "VibrationFlow: callbackFlow CLOSING")
+            sensorManager.unregisterListener(listener)
+        }
+    }
+        .onEach { vibrationData ->
+            if (vibrationData.magnitude >= vibrationThreshold) {
+                Log.i("VIBRATION_DEBUG", "HIGH VIBRATION DETECTED: ${vibrationData.magnitude} m/s²")
+            }
+            vibrationDataManager.trackVibration(vibrationData, vibrationThreshold)
+            _highImpactState.value = _highImpactState.value.copy(
+                vibrationExposure = vibrationDataManager.totalDailyVibrationDuration
+            )
+        }
+        .shareIn(
+            scope = repositoryScope,
+            started = SharingStarted.WhileSubscribed(0),
+            replay = 1
+        )
 
     /**
      * Returns a cold flow of [MeasureMessage] containing heart rate bpmData.
@@ -210,7 +276,7 @@ class HealthServicesRepository(private val context: Context) {
                     bpmDataManager.trackHighImpactActivity(bpmEvents)
 
 
-                    _highImpactState.value = HighImpactState(
+                    _highImpactState.value = _highImpactState.value.copy(
                         totalDailyDuration = bpmDataManager.totalDailyHIDuration,
                         burstDuration = bpmDataManager.burstHIDuration
                     )
@@ -226,7 +292,6 @@ class HealthServicesRepository(private val context: Context) {
 
                 if (latestBpm != null && averageBpm != null) {
                     // Publish to MQTT broker for manager portal integration
-                    Messaging.sendHeartRateUpdate(latestBpm.toInt())
                     Messaging.sendHealthData(
                         heartRate = latestBpm, 
                         timestamp = latestBpmPoint.timestamp.toEpochMilli(),
@@ -245,7 +310,7 @@ class HealthServicesRepository(private val context: Context) {
                 // this prevents us from sending a stream of the same alert to the manager portal
                 if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
                     if (!highImpactAlertSent) {
-                        sendAlert("High Impact Activity detected!")
+                        sendAlert("Unsafe Activity detected!")
                         triggerAlertSideEffects()
                         highImpactAlertSent = true
                     }
@@ -388,7 +453,8 @@ class HealthServicesRepository(private val context: Context) {
 
 data class HighImpactState(
     val totalDailyDuration: Duration = Duration.ZERO,
-    val burstDuration: Duration = Duration.ZERO
+    val burstDuration: Duration = Duration.ZERO,
+    val vibrationExposure: Duration = Duration.ZERO
 )
 
 sealed class MeasureMessage {
