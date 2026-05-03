@@ -14,7 +14,6 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.measuredatacompose.MainApplication
 import com.example.measuredatacompose.R
-import com.example.measuredatacompose.TAG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,40 +33,68 @@ class HeartRateService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        Log.i("VIBRATION_DEBUG", "Service: onCreate called")
         repository = (application as MainApplication).healthServicesRepository
         repository.setServiceRunning(true)
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.i("VIBRATION_DEBUG", "Service: onStartCommand action: ${intent?.action}")
         if (intent?.action == ACTION_STOP_SERVICE) {
+            Log.i("VIBRATION_DEBUG", "Service: Stopping service via action")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         
-        Log.d(TAG, "HeartRateService onStartCommand")
         startForegroundService()
-        observeHeartRate()
+        observeData()
         return START_STICKY
     }
 
     private fun startForegroundService() {
         val notification = createNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
-            )
+        
+        // Correct Hex Values for API 34+
+        // Health = 0x100 (256)
+        // Sensor = 0x200 (512)
+        val typeHealth = 0x00000100
+        val typeSensor = 0x00000200 
+
+        val serviceType = if (Build.VERSION.SDK_INT >= 34) {
+            typeHealth or typeSensor // Combined = 0x300
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            typeHealth
         } else {
-            startForeground(NOTIFICATION_ID, notification)
+            0
+        }
+
+        Log.i("VIBRATION_DEBUG", "Service: Starting foreground with type flags: $serviceType")
+        
+        try {
+            if (serviceType != 0) {
+                startForeground(NOTIFICATION_ID, notification, serviceType)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (e: Exception) {
+            Log.e("VIBRATION_DEBUG", "Service: Failed to start foreground", e)
         }
     }
 
-    private fun observeHeartRate() {
+    private fun observeData() {
+        Log.i("VIBRATION_DEBUG", "Service: observeData() triggered")
         serviceScope.launch {
+            Log.i("VIBRATION_DEBUG", "Service: HR collection started")
             repository.measureFlow().collect()
+        }
+        serviceScope.launch {
+            Log.i("VIBRATION_DEBUG", "Service: Vibration collection started")
+            repository.vibrationFlow.collect {
+                // Raw trace for debugging
+                //Log.v("VIBRATION_DEBUG", "Service: Mag: ${it.magnitude}")
+            }
         }
     }
 
@@ -80,8 +107,8 @@ class HeartRateService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Recording Heart Rate")
-            .setContentText("Collecting bpmData in the background")
+            .setContentTitle("Health & Vibration Tracker")
+            .setContentText("Monitoring in background...")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -93,8 +120,8 @@ class HeartRateService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val serviceChannel = NotificationChannel(
                 CHANNEL_ID,
-                "Heart Rate Recording Channel",
-                NotificationManager.IMPORTANCE_DEFAULT
+                "Health Data Recording Channel",
+                NotificationManager.IMPORTANCE_LOW // Lower importance to be less intrusive
             )
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(serviceChannel)
@@ -107,9 +134,9 @@ class HeartRateService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        Log.i("VIBRATION_DEBUG", "Service: onDestroy called")
         repository.setServiceRunning(false)
         serviceScope.cancel()
-        Log.d(TAG, "HeartRateService onDestroy")
     }
 
     companion object {

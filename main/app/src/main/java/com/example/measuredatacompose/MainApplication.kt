@@ -16,14 +16,20 @@
 package com.example.measuredatacompose
 
 import android.app.Application
+import android.os.Build
 import com.example.measuredatacompose.data.HealthServicesRepository
 
 const val TAG = "Measure Data Sample"
-val PERMISSIONS = listOf(
+
+// Runtime permissions required for the app to function
+val PERMISSIONS = mutableListOf(
     android.Manifest.permission.BODY_SENSORS,
-    android.Manifest.permission.ACTIVITY_RECOGNITION,
-    android.Manifest.permission.FOREGROUND_SERVICE_HEALTH
-)
+    android.Manifest.permission.ACTIVITY_RECOGNITION
+).apply {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        add(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+}.toList()
 
 class MainApplication : Application() {
     val healthServicesRepository by lazy { HealthServicesRepository(this) }

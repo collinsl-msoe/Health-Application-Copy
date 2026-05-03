@@ -16,6 +16,7 @@
 package com.example.measuredatacompose.presentation
 
 import android.content.Intent
+import android.util.Log
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -81,12 +82,15 @@ fun MeasureDataApp(
 
             LaunchedEffect(permissionState.allPermissionsGranted) {
                 if (permissionState.allPermissionsGranted) {
+                    Log.i("VIBRATION_DEBUG", "App: Permissions granted, starting service if needed")
                     // Only start if not already running (optional, but good for consistency)
                     if (!healthServicesRepository.isServiceRunning.value) {
+                        Log.i("VIBRATION_DEBUG", "App: Requesting foreground service start")
                         val intent = Intent(context, HeartRateService::class.java)
                         context.startForegroundService(intent)
                     }
                 } else {
+                    Log.i("VIBRATION_DEBUG", "App: Launching permission request")
                     permissionState.launchMultiplePermissionRequest()
                 }
             }
@@ -114,7 +118,8 @@ fun MeasureDataApp(
                                 )
                                 1 -> HighImpactScreen(
                                     totalDailyHIDuration = highImpactState.totalDailyDuration,
-                                    burstHIDuration = highImpactState.burstDuration
+                                    burstHIDuration = highImpactState.burstDuration,
+                                    vibrationExposure = highImpactState.vibrationExposure
                                 )
                                 2 -> HourlyDataScreen(hourlyUi)
                                 3 -> KeyMetricsScreen(
