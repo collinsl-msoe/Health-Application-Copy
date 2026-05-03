@@ -171,10 +171,10 @@ fun SettingsScreen(
                     onNumberClick = { if (input.length < 3) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (tempLowerBound.isEmpty()) {
+                        if (!input.isEmpty() && tempLowerBound.isEmpty() && input.toInt() >= 60 && input.toInt() <= 100) {
                             tempLowerBound = input
                             input = ""
-                        } else {
+                        } else if (!input.isEmpty() && !tempLowerBound.isEmpty() && input.toInt() > tempLowerBound.toInt() && input.toInt() <= 200){
                             tempUpperBound = input
                             healthServicesRepository.setAlertBounds(
                                 tempLowerBound.toDouble(),
@@ -184,7 +184,11 @@ fun SettingsScreen(
                             tempLowerBound = ""
                             tempUpperBound = ""
                             manualSet = false
-                        }
+                        } else if (tempLowerBound.isEmpty() && input.isEmpty()){
+                            manualSet = false
+                        } else {
+                        input = ""
+                    }
                     }
                 )
             }
