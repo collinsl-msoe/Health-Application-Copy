@@ -353,8 +353,8 @@ class HealthServicesRepository(private val context: Context) {
             }
         }
     }
+    //Calculates the time since the last HI state and slowly increases from 0 to 100 over the course of 5 minutes since the last HI state
     private fun calculateReadiness(): Int{
-        val elapsedTime = SystemClock.elapsedRealtime()
         return ((System.currentTimeMillis() - bpmDataManager.lastHIState) / 3000).toInt()
             .coerceAtMost(100)
     }
