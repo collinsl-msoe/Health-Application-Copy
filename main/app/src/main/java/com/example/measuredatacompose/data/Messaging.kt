@@ -52,7 +52,9 @@ object Messaging {
     // 10.0.2.2 is the special alias for the host machine's loopback in the Android Emulator
     private const val EMULATOR_HOST = "10.0.2.2"
     // This is my computers IP address (for now) on my home network: 192.168.1.88
-    private const val REAL_DEVICE_HOST = "10.199.252.234"
+    // this is the local IP for my machine on labnet 10.199.252.234
+    // manager portal IP: 172.27.32.1
+    private const val REAL_DEVICE_HOST = "172.27.32.1"
     private const val DEFAULT_PORT = 1883
 
     private val _incomingCommands = MutableSharedFlow<String>(extraBufferCapacity = 10)

@@ -3,7 +3,7 @@ package com.example.measuredatacompose.data
 import java.time.ZoneId
 import java.util.TreeMap
 
-//Implemented a TreeMap to store the hourly data in a sorted manner
+//Implemented a TreeMap to store the hourly bpmData in a sorted manner
 class HourlyDataManager {
     @JvmRecord
     data class HourlyAggregate(val avgBPM: Double, val entries: Int)
@@ -19,8 +19,8 @@ class HourlyDataManager {
     }
 
     /**
-     * Adds a list of Bpm data to the hourly data manager.
-     * @param bpmDataList The list of Bpm objects to be added to the hourly data manager.
+     * Adds a list of Bpm bpmData to the hourly bpmData manager.
+     * @param bpmDataList The list of Bpm objects to be added to the hourly bpmData manager.
      */
     fun addAll(bpmDataList: MutableList<Bpm>) {
         for (bpm in bpmDataList) {
@@ -48,8 +48,8 @@ class HourlyDataManager {
     }
 
     /**
-     * Returns a string representation of the hourly data, showing the average BPM.
-     * @return A string representation of the hourly data.
+     * Returns a string representation of the hourly bpmData, showing the average BPM.
+     * @return A string representation of the hourly bpmData.
      */
      override
     fun toString(): String {
@@ -62,31 +62,31 @@ class HourlyDataManager {
             }
         }
         if(stringBuilder.isEmpty()) {
-            return "No data available"
+            return "No bpmData available"
         }
         return stringBuilder.toString()
     }
 
     /**
-     * Returns the number of hours for which data is available.
-     * @return The number of hours with data.
+     * Returns the number of hours for which bpmData is available.
+     * @return The number of hours with bpmData.
      */
     fun size(): Int {
         return hourlyData.size
     }
 
     /**
-     * Checks if the hourly data manager has no data.
-     * @return True if there is no data, false otherwise.
+     * Checks if the hourly bpmData manager has no bpmData.
+     * @return True if there is no bpmData, false otherwise.
      */
     fun isEmpty(): Boolean {
         return hourlyData.isEmpty()
     }
 
     /**
-     * Checks if there is data for a specific hour.
-     * @param hour The hour (0-23) to check for data.
-     * @return True if there is data for the specified hour, false otherwise.
+     * Checks if there is bpmData for a specific hour.
+     * @param hour The hour (0-23) to check for bpmData.
+     * @return True if there is bpmData for the specified hour, false otherwise.
      */
     fun includes(hour: Int): Boolean {
         return hourlyData.containsKey(hour)
@@ -96,14 +96,14 @@ class HourlyDataManager {
      * Retrieves the average BPM for a specific hour.
      * @param hour The hour (0-23) for which to retrieve the average BPM.
      * @return The average BPM for the specified hour.
-     * @throws IllegalArgumentException if there is no data for the specified hour.
+     * @throws IllegalArgumentException if there is no bpmData for the specified hour.
      */
     fun get(hour: Int): Double {
         val bpm = hourlyData[hour]?.avgBPM
         if (bpm != null) {
             return bpm
         } else {
-            throw IllegalArgumentException("No data for hour: $hour")
+            throw IllegalArgumentException("No bpmData for hour: $hour")
         }
     }
 
