@@ -91,7 +91,7 @@ class HealthServicesRepository(private val context: Context) {
     val isServiceRunning: StateFlow<Boolean> = _isServiceRunning.asStateFlow()
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-    private val vibrationThreshold = 0.5
+    private val vibrationThreshold = 0.8
 
     //Changes the service running state
     fun setServiceRunning(running: Boolean) {
