@@ -228,8 +228,9 @@ class HealthServicesRepository(private val context: Context) {
                     // Publish to MQTT broker for manager portal integration
                     Messaging.sendHeartRateUpdate(latestBpm.toInt())
                     Messaging.sendHealthData(
-                        heartRate = latestBpm,
-                        timestamp = latestBpmPoint.timestamp.toEpochMilli()
+                        heartRate = latestBpm, 
+                        timestamp = latestBpmPoint.timestamp.toEpochMilli(),
+                        readiness = calculateReadiness()
                     )
 
                     val now = Instant.now()
@@ -377,6 +378,11 @@ class HealthServicesRepository(private val context: Context) {
                 HourlyDataManager(heartRateData.toMutableList()).toString()
             }
         }
+    }
+    //Calculates the time since the last HI state and slowly increases from 0 to 100 over the course of 5 minutes since the last HI state
+    private fun calculateReadiness(): Int{
+        return ((System.currentTimeMillis() - bpmDataManager.lastHIState) / 3000).toInt()
+            .coerceAtMost(100)
     }
 }
 
