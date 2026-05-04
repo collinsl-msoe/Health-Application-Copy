@@ -19,7 +19,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -27,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HighImpactState
 import com.example.measuredatacompose.data.MeasureMessage
+import com.example.measuredatacompose.data.StepPassiveTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,12 +38,11 @@ import kotlinx.coroutines.withContext
 
 class MeasureDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
+    private val stepPassiveTracker: StepPassiveTracker
 ) : ViewModel() {
     val enabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
     val hr = mutableDoubleStateOf(0.0)
     val heartRateAvailability: MutableState<DataTypeAvailability> =
-        mutableStateOf(DataTypeAvailability.UNKNOWN)
-    val stepsAvailability: MutableState<DataTypeAvailability> =
         mutableStateOf(DataTypeAvailability.UNKNOWN)
 
     val uiState: MutableState<UiState> = mutableStateOf(UiState.Startup)
@@ -54,13 +53,11 @@ class MeasureDataViewModel(
     val hourlyUi: StateFlow<String> = healthServicesRepository.hourlyUi
     val dailyAverage = mutableStateOf<Double?>(null)
 
-    val stepCount = mutableIntStateOf(0)
-
     val stepGoalTarget = mutableIntStateOf(10000)
     val highImpactGoalMinutes = mutableIntStateOf(30)
 
     //Fixed the bpmData collection flow so that the UI can keep up with the background service
-    val dataMessage: StateFlow<MeasureMessage?> = healthServicesRepository.measureFlow()
+    val bpmDataMessage: StateFlow<MeasureMessage?> = healthServicesRepository.measureFlow()
         .onEach { message ->
             when (message) {
                 is MeasureMessage.MeasureData -> {
@@ -69,19 +66,9 @@ class MeasureDataViewModel(
                         heartRateAvailability.value = bpm.availability
                         dailyAverage.value = healthServicesRepository.bpmDataManager.dailyAverage
                     }
-
-                    // Accumulate steps deltas
-                    message.stepsData.forEach { steps ->
-                        stepCount.intValue += steps.value.toInt()
-                        stepsAvailability.value = steps.availability
-                    }
                 }
                 is MeasureMessage.MeasureAvailability -> {
-                    if (message.type == DataType.HEART_RATE_BPM){
-                        heartRateAvailability.value = message.availability
-                    } else if (message.type == DataType.STEPS) {
-                        stepsAvailability.value = message.availability
-                    }
+                    heartRateAvailability.value = message.availability
                 }
             }
         }
@@ -146,12 +133,14 @@ class MeasureDataViewModel(
 
 class MeasureDataViewModelFactory(
     private val healthServicesRepository: HealthServicesRepository,
+    private val stepsPassiveTracker: StepPassiveTracker
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MeasureDataViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
             return MeasureDataViewModel(
                 healthServicesRepository = healthServicesRepository,
+                stepPassiveTracker = stepsPassiveTracker
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
