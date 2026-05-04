@@ -157,11 +157,12 @@ fun HeartRateBoundsScreen(
                     onNumberClick = { if ((input.isEmpty() && it != 0) || (input.length == 2 && (input.startsWith("1")) || input.startsWith("2")) || input.length == 1) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (!input.isEmpty() && tempLowerBound.isEmpty() && input.toInt() >= 60 && input.toInt() <= 100) {
-                            tempLowerBound = input
+                        if (!input.isEmpty() && stagedLowerBound.isEmpty() && input.toInt() >= 60 && input.toInt() <= 100) {
+                            stagedLowerBound = input
                             input = ""
-                        } else if (!input.isEmpty() && !tempLowerBound.isEmpty() && input.toInt() > tempLowerBound.toInt() && input.toInt() <= 200){
+                        } else if (!input.isEmpty() && !stagedLowerBound.isEmpty() && input.toInt() > tempLowerBound.toInt() && input.toInt() <= 200){
                             tempUpperBound = input
+                            tempLowerBound = stagedLowerBound
                             healthServicesRepository.setAlertBounds(
                                 tempLowerBound.toDouble(),
                                 tempUpperBound.toDouble()
