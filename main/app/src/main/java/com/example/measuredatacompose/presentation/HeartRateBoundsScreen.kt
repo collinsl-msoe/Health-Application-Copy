@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,55 +31,45 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.Dialog
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.CheckboxButton
+import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.Text
+import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HeartRateService
+import com.example.measuredatacompose.presentation.MeasureDataApp
+import com.example.measuredatacompose.theme.MeasureDataTheme
 
 @Composable
-fun SettingsScreen(
+fun HeartRateBoundsScreen(
     onDismissRequest: () -> Unit,
     healthServicesRepository: HealthServicesRepository,
-    isRunning: Boolean
 ) {
-    val context = LocalContext.current
     var ageSet by remember { mutableStateOf(false) }
     var manualSet by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var tempLowerBound by remember { mutableStateOf(healthServicesRepository.alertLowerBound.toInt().toString()) }
     var tempUpperBound by remember { mutableStateOf(healthServicesRepository.alertUpperBound.toInt().toString()) }
     var stagedLowerBound by remember {mutableStateOf("")}
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        //Users can turn the background service on or off by checking this checkbox
-        CheckboxButton(
-            checked = isRunning,
-            onCheckedChange = {
-                val intent = Intent(context, HeartRateService::class.java).apply {
-                    if (isRunning) {
-                        action = HeartRateService.ACTION_STOP_SERVICE
-                    } else {
-                        action = Intent.ACTION_RUN
-                    }
-                }
-                context.startService(intent)
-            }
-        ) {
-            Text(
-                text = "Background Data Collection"
-            )
-        }
         Text(
             text = "HR Zone Configuration\nL: $tempLowerBound U:$tempUpperBound",
             textAlign = TextAlign.Center,
@@ -122,24 +114,27 @@ fun SettingsScreen(
                 )
                 //Numpad simplified to close after only one input
                 Numpad(
-                    onNumberClick = { if (input.length < 3) input += it.toString() },
+                    //Ensures the input cannot start with 0, and is at max 2 digits
+                    onNumberClick = { if ((input.isEmpty() && it != 0) || input.length == 1) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (input.isNotEmpty() && input.toInt() <= 100) {
+                        if (input.isNotEmpty() && input.toInt() > 0) {
                             healthServicesRepository.setAlertBounds(input.toInt())
                             tempLowerBound = if(input.toInt() >= 13) "60" else "75"
                             tempUpperBound = (220 - input.toInt()).toString()
+                            input = ""
+                            ageSet = false
+                        } else if (input.isNotEmpty()) {
+                            input = ""
+                        } else {
+                            ageSet = false
                         }
-                        ageSet = false
-                        input = ""
                     }
                 )
             }
         }
         //The popup that allows for the manual setting of the lower and upper alert bounds
-        Dialog(
-            visible = manualSet,
-            onDismissRequest = {
+        Dialog(visible = manualSet, onDismissRequest =  {
                 manualSet = false
                 input = ""
                 stagedLowerBound = ""
@@ -158,75 +153,33 @@ fun SettingsScreen(
                 )
                 //Numpad modified to allow for two inputs in succession
                 Numpad(
-                    onNumberClick = { if (input.length < 3) input += it.toString() },
+                    //Ensures the input cannot start with 0, is at max 3 digits, and if it is three digits, it has to start with 1 or 2
+                    onNumberClick = { if ((input.isEmpty() && it != 0) || (input.length == 2 && (input.startsWith("1")) || input.startsWith("2")) || input.length == 1) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (stagedLowerBound.isEmpty()) {
-                            stagedLowerBound = input
+                        if (!input.isEmpty() && tempLowerBound.isEmpty() && input.toInt() >= 60 && input.toInt() <= 100) {
+                            tempLowerBound = input
                             input = ""
-                        } else {
-                            val finalLower = stagedLowerBound.toDouble()
-                            val finalUpper = input.toDouble()
-
-                            healthServicesRepository.setAlertBounds(finalLower, finalUpper)
-
-                            tempLowerBound = finalLower.toInt().toString()
-                            tempUpperBound = finalUpper.toInt().toString()
-
+                        } else if (!input.isEmpty() && !tempLowerBound.isEmpty() && input.toInt() > tempLowerBound.toInt() && input.toInt() <= 200){
+                            tempUpperBound = input
+                            healthServicesRepository.setAlertBounds(
+                                tempLowerBound.toDouble(),
+                                tempUpperBound.toDouble()
+                            )
                             input = ""
                             stagedLowerBound = ""
                             manualSet = false
-                        }
+                        } else if (tempLowerBound.isEmpty() && input.isEmpty()){
+                            manualSet = false
+                        } else {
+                        input = ""
+                    }
                     }
                 )
             }
         }
     }
 
-    //Modifiable Numpad that can be implemented using 3 functions, onNumberClick, onDelete,
-    //and onEnter.
-    @Composable
-    fun Numpad(
-        onNumberClick: (Int) -> Unit,
-        onDelete: () -> Unit,
-        onEnter: () -> Unit
-    ) {
-        val numbers = listOf(
-            listOf(1, 2, 3),
-            listOf(4, 5, 6),
-            listOf(7, 8, 9),
-            listOf(-1, 0, -2) // -1 = delete, -2 = enter
-        )
-
-        Column {
-            numbers.forEach { row ->
-                Row {
-                    row.forEach { num ->
-                        Button(
-                            onClick = {
-                                when (num) {
-                                    -1 -> onDelete()
-                                    -2 -> onEnter()
-                                    else -> onNumberClick(num)
-                                }
-                            },
-                            modifier = Modifier
-                                .size(35.dp, 35.dp),
-                        ) {
-                            Text(
-                                text = when (num) {
-                                    -1 -> "⌫"
-                                    -2 -> "↵"
-                                    else -> num.toString()
-                                },
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 /*
 @Preview(
     device = WearDevices.SMALL_ROUND,

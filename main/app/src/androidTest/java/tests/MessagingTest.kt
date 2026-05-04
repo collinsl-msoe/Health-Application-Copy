@@ -6,6 +6,7 @@ import com.example.measuredatacompose.data.Bpm
 import com.example.measuredatacompose.data.MeasureMessage
 import com.example.measuredatacompose.data.Messaging
 import androidx.health.services.client.data.DataTypeAvailability
+import com.example.measuredatacompose.data.Steps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -16,20 +17,20 @@ import kotlin.random.Random
 
 /**
  * MessageTest is a simulation to replicate the alert flow.
- * It generates fake Heart Rate data, connects to the MQTT broker via the [Messaging] object,
- * then consumes the generated flow and publishes data to the broker using the new schema.
+ * It generates fake Heart Rate bpmData, connects to the MQTT broker via the [Messaging] object,
+ * then consumes the generated flow and publishes bpmData to the broker using the new schema.
  */
 class MessageTest(private val context: Context) {
 
     /**
-     * This function replicates the alert flow by connecting the fake data generator
+     * This function replicates the alert flow by connecting the fake bpmData generator
      * to the MQTT messaging utility
      */
     fun startMessagingTest(scope: CoroutineScope, brokerAddress: String) {
         // init the MQTT connection using the passed in broker address
         Messaging.connect(context, brokerAddress)
 
-        // start collecting from the fake data source
+        // start collecting from the fake bpmData source
         scope.launch {
             testingMeasureFlow().collect { message ->
                 when (message) {
@@ -37,7 +38,6 @@ class MessageTest(private val context: Context) {
                         val lastBpm = message.data.lastOrNull()
                         if (lastBpm != null) {
                             // Use the new helper methods which handle the manager portal's schema
-                            Messaging.sendHeartRateUpdate(lastBpm.value?.toInt() ?: 0)
                             Messaging.sendHealthData(heartRate = lastBpm.value)
 
                             // check for the alert condition & publish status if alerting
@@ -74,7 +74,14 @@ class MessageTest(private val context: Context) {
                 canRecord = true
             )
 
-            // emit the fake data point
+            val steps = Steps(
+                value = 10000,
+                availability = DataTypeAvailability.AVAILABLE,
+                isAccurate = true,
+                canRecord = true
+            )
+
+            // emit the fake bpmData point
             emit(MeasureMessage.MeasureData(listOf(bpm)))
 
             // wait 2 seconds before generating the next reading
