@@ -18,10 +18,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
-import java.util.concurrent.TimeUnit
 
 /**
  * Singleton utility for MQTT messaging over Wi-Fi.
@@ -124,7 +122,7 @@ object Messaging {
             lastBrokerAddress = targetBroker
         }
 
-        // Initialize connectivity manager and callback first so we can respond to changes
+        // Initialize connectivity manager and _stepsCallback first so we can respond to changes
         if (connectivityManager == null) {
             connectivityManager = appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val request = NetworkRequest.Builder()

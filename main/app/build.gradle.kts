@@ -64,6 +64,9 @@ android {
 }
 
 dependencies {
+
+    implementation("androidx.health:health-services-client:1.1.0-alpha04")
+
     // General compose dependencies
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.ui.tooling)
@@ -94,6 +97,7 @@ dependencies {
     implementation(libs.hivemq.mqtt.client)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.slf4j.android)
+
 
     // Testing
     testImplementation(libs.junit)
