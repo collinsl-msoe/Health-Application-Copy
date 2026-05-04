@@ -18,7 +18,6 @@ package com.example.measuredatacompose.presentation
 import android.content.Intent
 import android.util.Log
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +38,7 @@ import com.example.measuredatacompose.PERMISSIONS
 import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.HeartRateService
 import com.example.measuredatacompose.data.Goal
+import com.example.measuredatacompose.data.StepPassiveTracker
 import java.time.Duration
 import com.example.measuredatacompose.theme.MeasureDataTheme
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -48,6 +48,7 @@ import com.google.accompanist.permissions.rememberMultiplePermissionsState
 @Composable
 fun MeasureDataApp(
     healthServicesRepository: HealthServicesRepository,
+    stepPassiveTracker: StepPassiveTracker
 ) {
     var isFlipped by remember {mutableStateOf(false)}
     val rotation = if (isFlipped) 180f else 0f
@@ -59,20 +60,21 @@ fun MeasureDataApp(
             val viewModel: MeasureDataViewModel = viewModel(
                 factory = MeasureDataViewModelFactory(
                     healthServicesRepository = healthServicesRepository,
+                    stepsPassiveTracker = stepPassiveTracker
                 ),
             )
 
-            val dataMessage by viewModel.dataMessage.collectAsStateWithLifecycle()
+            val bpmDataMessage by viewModel.bpmDataMessage.collectAsStateWithLifecycle()
             val hr by viewModel.hr
+            val stepCount by stepPassiveTracker.stepCount.collectAsState()
             val heartRateAvailability by viewModel.heartRateAvailability
-            val stepsAvailability by viewModel.stepsAvailability
             val uiState by viewModel.uiState
             val isRunning by healthServicesRepository.isServiceRunning.collectAsState()
+            val stepsEnabled by stepPassiveTracker.started.collectAsState()
             val alertMessage by viewModel.alertMessage
             val dailyAverage by viewModel.dailyAverage
             val highImpactState by viewModel.highImpactState.collectAsState()
             val hourlyUi by viewModel.hourlyUi.collectAsState()
-            val stepCount = viewModel.stepCount.intValue
             val stepGoalTarget = viewModel.stepGoalTarget.intValue
             val highImpactGoalMinutes = viewModel.highImpactGoalMinutes.intValue
 
@@ -112,8 +114,9 @@ fun MeasureDataApp(
                                     hr = hr,
                                     dailyAverage = dailyAverage,
                                     heartRateAvailability = heartRateAvailability,
-                                    stepsAvailability = stepsAvailability,
+                                    stepsEnabled = stepsEnabled,
                                     alertMessage = alertMessage,
+                                    stepCount = stepCount,
                                     onDismissAlert = { viewModel.dismissAlert() }
                                 )
                                 1 -> HighImpactScreen(
@@ -140,24 +143,18 @@ fun MeasureDataApp(
                                 )
                             }
                         }
-                        1 -> HorizontalPager(
-                            state = rememberPagerState(pageCount = { 1 }),
+                        1 -> VerticalPager(
+                            state = rememberPagerState(pageCount = { 2 }),
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
-                                0 -> {
-                                    LazyColumn(modifier = Modifier.fillMaxSize()
-                                    ) {
-                                        item {
-                                            SettingsScreen(
-                                                { viewModel.dismissAlert() },
-                                                healthServicesRepository,
-                                                isRunning,
-                                                isFlipped,
-                                                onFlipChange = { isFlipped = it })
-                                        }
-                                    }
-                                }
+                                0 -> HeartRateBoundsScreen(
+                                    {viewModel.dismissAlert()}, healthServicesRepository)
+                                1 -> PreferencesScreen(
+                                    isRunning = isRunning,
+                                    isFlipped = isFlipped,
+                                    onFlipChange = {isFlipped = it}
+                                )
                             }
                         }
                     }

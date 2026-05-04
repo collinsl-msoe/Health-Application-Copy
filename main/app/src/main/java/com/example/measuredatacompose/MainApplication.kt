@@ -18,6 +18,7 @@ package com.example.measuredatacompose
 import android.app.Application
 import android.os.Build
 import com.example.measuredatacompose.data.HealthServicesRepository
+import com.example.measuredatacompose.data.StepPassiveTracker
 
 const val TAG = "Measure Data Sample"
 
@@ -32,5 +33,7 @@ val PERMISSIONS = mutableListOf(
 }.toList()
 
 class MainApplication : Application() {
-    val healthServicesRepository by lazy { HealthServicesRepository(this) }
+
+    val stepPassiveTracker by lazy { StepPassiveTracker(this) }
+    val healthServicesRepository by lazy { HealthServicesRepository(this, stepPassiveTracker)}
 }

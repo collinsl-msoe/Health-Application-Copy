@@ -39,10 +39,10 @@ fun MeasureDataScreen(
     hr: Double,
     dailyAverage: Double?,
     heartRateAvailability: DataTypeAvailability,
-    stepsAvailability: DataTypeAvailability,
+    stepsEnabled: Boolean,
     alertMessage: String? = null,
     onDismissAlert: () -> Unit = {},
-    stepCount: Int = 0,
+    stepCount: Int,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -59,13 +59,13 @@ fun MeasureDataScreen(
                     else Color.Red
         )
         Text(
-            text = "Today's Average: ${dailyAverage?.toInt() ?: "--"}",
+            text = "Today's Average BPM: ${dailyAverage?.toInt() ?: "--"}",
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
             modifier = Modifier.padding(top = 4.dp),
-            text = "Steps: $stepCount",
-            style = MaterialTheme.typography.bodyMedium,
+            text = if (stepsEnabled) "Step Count: $stepCount" else "Step Count: --",
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 
@@ -108,7 +108,7 @@ fun MeasureDataScreenPreview() {
             hr = 65.0,
             dailyAverage = 95.0,
             heartRateAvailability = DataTypeAvailability.AVAILABLE,
-            stepsAvailability = DataTypeAvailability.AVAILABLE,
+            stepsEnabled = true,
             alertMessage = null,
             stepCount = 1234
         )

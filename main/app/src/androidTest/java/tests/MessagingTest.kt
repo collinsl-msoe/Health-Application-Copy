@@ -2,7 +2,6 @@ package tests
 
 import android.content.Context
 import android.util.Log
-import androidx.health.services.client.data.DataType
 import com.example.measuredatacompose.data.Bpm
 import com.example.measuredatacompose.data.MeasureMessage
 import com.example.measuredatacompose.data.Messaging
@@ -36,10 +35,9 @@ class MessageTest(private val context: Context) {
             testingMeasureFlow().collect { message ->
                 when (message) {
                     is MeasureMessage.MeasureData -> {
-                        val lastBpm = message.bpmData.lastOrNull()
+                        val lastBpm = message.data.lastOrNull()
                         if (lastBpm != null) {
                             // Use the new helper methods which handle the manager portal's schema
-                            Messaging.sendHeartRateUpdate(lastBpm.value?.toInt() ?: 0)
                             Messaging.sendHealthData(heartRate = lastBpm.value)
 
                             // check for the alert condition & publish status if alerting
@@ -61,7 +59,7 @@ class MessageTest(private val context: Context) {
      */
     fun testingMeasureFlow(): Flow<MeasureMessage> = flow {
         // emit that the sensor is available
-        emit(MeasureMessage.MeasureAvailability(DataType.HEART_RATE_BPM, DataTypeAvailability.AVAILABLE))
+        emit(MeasureMessage.MeasureAvailability(DataTypeAvailability.AVAILABLE))
 
         // loop to generate heart rate readings
         while (true) {
@@ -84,7 +82,7 @@ class MessageTest(private val context: Context) {
             )
 
             // emit the fake bpmData point
-            emit(MeasureMessage.MeasureData(listOf(bpm), listOf(steps)))
+            emit(MeasureMessage.MeasureData(listOf(bpm)))
 
             // wait 2 seconds before generating the next reading
             delay(2000)

@@ -118,8 +118,8 @@ class BpmDataManager(private val directory: File,
         heartRateBPM.forEach { current ->
             if (previous != null) {
                 val duration = Duration.between(previous!!.timestamp, current.timestamp)
-                val isCurrentHigh = current.isAccurate && current.value != null && current.value!! >= healthServicesRepository.getAlertUpperBound()*.7
-                val isPrevHigh = previous!!.isAccurate && previous!!.value != null && previous!!.value!! >= healthServicesRepository.getAlertUpperBound()*.7
+                val isCurrentHigh = current.isAccurate && current.value != null && current.value!! >= healthServicesRepository.alertUpperBound*.7
+                val isPrevHigh = previous!!.isAccurate && previous!!.value != null && previous!!.value!! >= healthServicesRepository.alertUpperBound*.7
 
                 if (isPrevHigh && isCurrentHigh && duration <= Duration.ofSeconds(5)) {
                     totalDailyHIDuration += duration

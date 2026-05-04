@@ -52,54 +52,24 @@ import com.example.measuredatacompose.presentation.MeasureDataApp
 import com.example.measuredatacompose.theme.MeasureDataTheme
 
 @Composable
-fun SettingsScreen(
+fun HeartRateBoundsScreen(
     onDismissRequest: () -> Unit,
     healthServicesRepository: HealthServicesRepository,
-    isRunning: Boolean, isFlipped: Boolean, onFlipChange: (Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
     var ageSet by remember { mutableStateOf(false) }
     var manualSet by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
-    var tempLowerBound by remember { mutableStateOf(healthServicesRepository.getAlertLowerBound().toInt().toString()) }
-    var tempUpperBound by remember { mutableStateOf(healthServicesRepository.getAlertUpperBound().toInt().toString()) }
+    var tempLowerBound by remember { mutableStateOf(healthServicesRepository.alertLowerBound.toInt().toString()) }
+    var tempUpperBound by remember { mutableStateOf(healthServicesRepository.alertUpperBound.toInt().toString()) }
     var stagedLowerBound by remember {mutableStateOf("")}
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        //Users can turn the background service on or off by checking this checkbox
-        CheckboxButton(
-            checked = isRunning,
-            onCheckedChange = {
-                val intent = Intent(context, HeartRateService::class.java).apply {
-                    if (isRunning) {
-                        action = HeartRateService.ACTION_STOP_SERVICE
-                    } else {
-                        action = Intent.ACTION_RUN
-                    }
-                }
-                context.startService(intent)
-            }
-        ) {
-            Text(
-                text = "Background Data Collection"
-            )
-        }
-        CheckboxButton(
-            checked = isFlipped,
-            onCheckedChange = { checked ->
-                    onFlipChange(checked)
-            }
-        ) {
-            Text(
-                text = "Flip Screen"
-            )
-        }
         Text(
             text = "HR Zone Configuration\nL: $tempLowerBound U:$tempUpperBound",
             textAlign = TextAlign.Center,
@@ -148,8 +118,10 @@ fun SettingsScreen(
                     onNumberClick = { if ((input.isEmpty() && it != 0) || input.length == 1) input += it.toString() },
                     onDelete = { input = input.dropLast(1) },
                     onEnter = {
-                        if (input.isNotEmpty() && input.toInt() >= 13) {
+                        if (input.isNotEmpty() && input.toInt() > 0) {
                             healthServicesRepository.setAlertBounds(input.toInt())
+                            tempLowerBound = if(input.toInt() >= 13) "60" else "75"
+                            tempUpperBound = (220 - input.toInt()).toString()
                             input = ""
                             ageSet = false
                         } else if (input.isNotEmpty()) {
