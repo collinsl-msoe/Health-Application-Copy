@@ -9,7 +9,6 @@ package com.example.measuredatacompose
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.example.measuredatacompose.data.HealthServicesRepository
 import com.example.measuredatacompose.data.Messaging
 import com.example.measuredatacompose.presentation.MeasureDataApp
 
@@ -23,12 +22,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val healthServicesRepository = (application as MainApplication).healthServicesRepository
-        
+        val stepPassiveTracker = (application as MainApplication).stepPassiveTracker
+
         // Initialize MQTT connection to the manager portal
         Messaging.connect(this)
 
         setContent {
-            MeasureDataApp(healthServicesRepository = healthServicesRepository)
+            MeasureDataApp(
+                healthServicesRepository = healthServicesRepository,
+                stepPassiveTracker = stepPassiveTracker
+            )
         }
     }
 }

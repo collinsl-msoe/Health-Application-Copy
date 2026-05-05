@@ -18,10 +18,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
-import java.util.concurrent.TimeUnit
 
 /**
  * Singleton utility for MQTT messaging over Wi-Fi.
@@ -44,15 +42,17 @@ object Messaging {
     @Volatile
     private var isConnecting = false
 
-    // Unique identifier for the physical watch (match Sim: e.g., "1")
-    private var watchId: String = "1"
-    // The employee ID this watch is currently assigned to (match Sim: e.g., "12" for Josh)
-    private var employeeId: String = "12" 
+    // Unique identifier for the physical watch (match Sim: e.g., "5")
+    private var watchId: String = "5"
+    // The employee ID this watch is currently assigned to (match Sim: e.g., "27")
+    private var employeeId: String = "27"
 
     // 10.0.2.2 is the special alias for the host machine's loopback in the Android Emulator
     private const val EMULATOR_HOST = "10.0.2.2"
     // This is my computers IP address (for now) on my home network: 192.168.1.88
-    private const val REAL_DEVICE_HOST = "10.199.252.234"
+    // this is the local IP for my machine on labnet 10.199.252.234
+    // manager portal IP: 172.27.32.1
+    private const val REAL_DEVICE_HOST = "192.168.1.88"
     private const val DEFAULT_PORT = 1883
 
     private val _incomingCommands = MutableSharedFlow<String>(extraBufferCapacity = 10)
@@ -122,7 +122,7 @@ object Messaging {
             lastBrokerAddress = targetBroker
         }
 
-        // Initialize connectivity manager and callback first so we can respond to changes
+        // Initialize connectivity manager and _stepsCallback first so we can respond to changes
         if (connectivityManager == null) {
             connectivityManager = appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val request = NetworkRequest.Builder()
@@ -173,8 +173,8 @@ object Messaging {
         synchronized(this) {
             retryJob?.cancel()
             retryJob = scope.launch {
-                Log.d(TAG, "Reconnection attempt scheduled in 60 seconds")
-                delay(60_000)
+                Log.d(TAG, "Reconnection attempt scheduled in 10 seconds")
+                delay(10_000)
                 appContext?.let { connect(it) }
             }
         }
@@ -240,14 +240,14 @@ object Messaging {
         publish("watch/$watchId/status", Json.encodeToString(envelope))
     }
 
-    fun sendHeartRateUpdate(heartRate: Int) {
+    fun sendAlert(alertMessage: String) {
         val envelope = MqttEnvelope(
-            topic = "heart_rate_data",
+            topic = "alert",
             from = watchId,
             to = "manager",
-            payload = Json.encodeToJsonElement(heartRate)
+            payload = Json.encodeToJsonElement(alertMessage)
         )
-        publish("watch/$watchId/heart_rate_data", Json.encodeToString(envelope))
+        publish("watch/$watchId/alert", Json.encodeToString(envelope))
     }
 
     private fun publish(topic: String, jsonPayload: String) {
