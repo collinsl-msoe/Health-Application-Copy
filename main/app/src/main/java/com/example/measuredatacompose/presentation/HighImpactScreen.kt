@@ -15,10 +15,14 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import androidx.wear.tooling.preview.devices.WearDevices
 import com.example.measuredatacompose.theme.MeasureDataTheme
+import java.time.Duration
 
 @Composable
-fun HighImpactScreen(totalDailyHIDuration: String,
-                     burstHIDuration: String) {
+fun HighImpactScreen(
+    totalDailyHIDuration: Duration,
+    burstHIDuration: Duration,
+    vibrationExposure: Duration,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -27,27 +31,39 @@ fun HighImpactScreen(totalDailyHIDuration: String,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "Last High Impact Burst",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.secondary,
+            text = "Vibration Exposure",
+            style = MaterialTheme.typography.titleSmall,
+            color = Color.Yellow,
             textAlign = TextAlign.Center
         )
         Text(
-            modifier = Modifier.padding(top = 8.dp),
-            text = burstHIDuration.substring(2),
+            modifier = Modifier.padding(bottom = 8.dp),
+            text = vibrationExposure.formatClock(),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
 
         Text(
-            text = "Total High Impact Activity Today",
-            style = MaterialTheme.typography.titleMedium,
+            text = "Last High Impact Burst",
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.secondary,
             textAlign = TextAlign.Center
         )
         Text(
-            modifier = Modifier.padding(top = 8.dp),
-            text = totalDailyHIDuration.substring(2),
+            modifier = Modifier.padding(bottom = 8.dp),
+            text = burstHIDuration.formatClock(),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+
+        Text(
+            text = "Total High Impact Activity",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.secondary,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = totalDailyHIDuration.formatClock(),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center
         )
@@ -62,7 +78,10 @@ fun HighImpactScreen(totalDailyHIDuration: String,
 @Composable
 fun HighImpactScreenPreview() {
     MeasureDataTheme {
-        HighImpactScreen(totalDailyHIDuration = "10S",
-            burstHIDuration = "5S")
+        HighImpactScreen(
+            totalDailyHIDuration = Duration.ofSeconds(10),
+            burstHIDuration = Duration.ofSeconds(5),
+            vibrationExposure = Duration.ofMinutes(2)
+        )
     }
 }

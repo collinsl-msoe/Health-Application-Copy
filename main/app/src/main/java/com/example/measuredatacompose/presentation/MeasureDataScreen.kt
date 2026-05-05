@@ -18,15 +18,16 @@ package com.example.measuredatacompose.presentation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -37,9 +38,11 @@ import com.example.measuredatacompose.theme.MeasureDataTheme
 fun MeasureDataScreen(
     hr: Double,
     dailyAverage: Double?,
-    availability: DataTypeAvailability,
+    heartRateAvailability: DataTypeAvailability,
+    stepsEnabled: Boolean,
     alertMessage: String? = null,
     onDismissAlert: () -> Unit = {},
+    stepCount: Int,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -49,15 +52,20 @@ fun MeasureDataScreen(
         //The BPM number changes colors based on how high the BPM is
         HrLabel(
             hr = hr,
-            availability = availability,
-            color = if (availability != DataTypeAvailability.AVAILABLE) Color.White
+            availability = heartRateAvailability,
+            color = if (heartRateAvailability != DataTypeAvailability.AVAILABLE) Color.White
                     else if (hr < 100) Color.Green
                     else if (hr < 140) Color.Yellow
                     else Color.Red
         )
         Text(
-            text = "Today's Average: ${dailyAverage?.toInt() ?: "--"}",
+            text = "Today's Average BPM: ${dailyAverage?.toInt() ?: "--"}",
             style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            modifier = Modifier.padding(top = 4.dp),
+            text = if (stepsEnabled) "Step Count: $stepCount" else "Step Count: --",
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 
@@ -99,25 +107,10 @@ fun MeasureDataScreenPreview() {
         MeasureDataScreen(
             hr = 65.0,
             dailyAverage = 95.0,
-            availability = DataTypeAvailability.AVAILABLE,
-        )
-    }
-}
-
-@Preview(
-    device = WearDevices.SMALL_ROUND,
-    showBackground = false,
-    showSystemUi = true,
-)
-@Composable
-fun MeasureDataScreenAlertPreview() {
-    MeasureDataTheme {
-        MeasureDataScreen(
-            hr = 105.0,
-            dailyAverage = 80.0,
-            availability = DataTypeAvailability.AVAILABLE,
-            alertMessage = "High HR Alert: 105.0 (Avg: 80)",
-            onDismissAlert = {}
+            heartRateAvailability = DataTypeAvailability.AVAILABLE,
+            stepsEnabled = true,
+            alertMessage = null,
+            stepCount = 1234
         )
     }
 }
