@@ -49,6 +49,8 @@ class MeasureDataViewModel(
 
     val alertMessage: MutableState<String?> = mutableStateOf(null)
 
+    val safetyAlertsEnabled = mutableStateOf(healthServicesRepository.safetyAlertsEnabled)
+
     val highImpactState: StateFlow<HighImpactState> = healthServicesRepository.highImpactState
     val hourlyUi: StateFlow<String> = healthServicesRepository.hourlyUi
     val dailyAverage = mutableStateOf<Double?>(null)
@@ -118,6 +120,11 @@ class MeasureDataViewModel(
     fun updateHighImpactGoalMinutes(newMinutes: Int) {
         highImpactGoalMinutes.intValue = newMinutes
         persistGoalTargets()
+    }
+
+    fun setSafetyAlertsEnabled(enabled: Boolean) {
+        healthServicesRepository.safetyAlertsEnabled = enabled
+        safetyAlertsEnabled.value = enabled
     }
 
     private fun persistGoalTargets() {
