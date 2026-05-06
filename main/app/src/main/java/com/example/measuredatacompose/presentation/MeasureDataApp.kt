@@ -15,6 +15,7 @@
  */
 package com.example.measuredatacompose.presentation
 
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,9 +51,10 @@ fun MeasureDataApp(
     healthServicesRepository: HealthServicesRepository,
     stepPassiveTracker: StepPassiveTracker
 ) {
-    var isFlipped by remember {mutableStateOf(false)}
-    val rotation = if (isFlipped) 180f else 0f
     val context = LocalContext.current
+    val prefs = context.getSharedPreferences("health_prefs", Context.MODE_PRIVATE)
+    var isFlipped by remember {mutableStateOf(prefs.getBoolean("is_flipped", false))}
+    val rotation = if (isFlipped) 180f else 0f
     MeasureDataTheme {
         AppScaffold(
             modifier = Modifier.fillMaxSize(),
