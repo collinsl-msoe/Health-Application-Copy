@@ -107,6 +107,11 @@ class HealthServicesRepository(
     var alertLowerBound: Double
         get() = prefs.getFloat("lower_bound", 60.0f).toDouble()
         set(value) { prefs.edit().putFloat("lower_bound", value.toFloat()).apply() }
+
+    var safetyAlertsEnabled: Boolean
+        get() = prefs.getBoolean("safety_alerts_enabled", true)
+        set(value) { prefs.edit().putBoolean("safety_alerts_enabled", value).apply() }
+
     fun setServiceRunning(running: Boolean) {
         _isServiceRunning.value = running
     }
@@ -269,7 +274,7 @@ class HealthServicesRepository(
                     }
 
                     if (bpmDataManager.burstHIDuration >= Duration.ofSeconds(30)) {
-                        if (!highImpactAlertSent) {
+                        if (!highImpactAlertSent && safetyAlertsEnabled) {
                             sendAlert("Unsafe Activity detected!")
                             triggerAlertSideEffects()
                             highImpactAlertSent = true
@@ -311,9 +316,11 @@ class HealthServicesRepository(
     }
 
     fun safetyAlert(latest: Double, average: Double) {
-        val type = if (latest > average) "High" else "Low"
-        sendAlert("$type HR Alert: $latest (Avg: ${average.toInt()})")
-        triggerAlertSideEffects()
+        if (safetyAlertsEnabled) {
+            val type = if (latest > average) "High" else "Low"
+            sendAlert("$type HR Alert: $latest (Avg: ${average.toInt()})")
+            triggerAlertSideEffects()
+        }
     }
 
     private fun sendAlert(message: String) {

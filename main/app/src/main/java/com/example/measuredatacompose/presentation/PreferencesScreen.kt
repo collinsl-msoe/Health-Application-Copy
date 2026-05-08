@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,7 +19,9 @@ import com.example.measuredatacompose.data.HeartRateService
 fun PreferencesScreen (
     isRunning: Boolean,
     isFlipped: Boolean,
-    onFlipChange: (Boolean) -> Unit
+    onFlipChange: (Boolean) -> Unit,
+    safetyAlertsEnabled: Boolean,
+    onSafetyAlertsChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
 
@@ -42,10 +45,11 @@ fun PreferencesScreen (
                 }
                 context.startService(intent)
             },
-            modifier = Modifier.padding(vertical = 8.dp)
+            //modifier = Modifier.padding(vertical = 8.dp)
+            modifier = Modifier.size(200.dp, 60.dp)
         ) {
             Text(
-                text = "Background Data Collection"
+                text = "Background Collection"
             )
         }
 
@@ -59,6 +63,16 @@ fun PreferencesScreen (
                 text = "Flip Screen"
             )
         }
-    }
 
+        CheckboxButton(
+            checked = safetyAlertsEnabled,
+            onCheckedChange = { checked ->
+                onSafetyAlertsChange(checked)
+            }
+        ) {
+            Text(
+                text = "Safety Alerts"
+            )
+        }
+    }
 }

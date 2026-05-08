@@ -79,6 +79,7 @@ fun MeasureDataApp(
             val hourlyUi by viewModel.hourlyUi.collectAsState()
             val stepGoalTarget = viewModel.stepGoalTarget.intValue
             val highImpactGoalMinutes = viewModel.highImpactGoalMinutes.intValue
+            val safetyAlertsEnabled by viewModel.safetyAlertsEnabled
 
             val permissionState = rememberMultiplePermissionsState(
                 permissions = PERMISSIONS,
@@ -145,7 +146,7 @@ fun MeasureDataApp(
                                 )
                             }
                         }
-                        1 -> VerticalPager(
+                        1 -> HorizontalPager(
                             state = rememberPagerState(pageCount = { 2 }),
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
@@ -155,10 +156,9 @@ fun MeasureDataApp(
                                 1 -> PreferencesScreen(
                                     isRunning = isRunning,
                                     isFlipped = isFlipped,
-                                    onFlipChange = {
-                                        isFlipped = it
-                                        prefs.edit().putBoolean("is_flipped", it).apply()
-                                    }
+                                    onFlipChange = {isFlipped = it},
+                                    safetyAlertsEnabled = safetyAlertsEnabled,
+                                    onSafetyAlertsChange = { viewModel.setSafetyAlertsEnabled(it) }
                                 )
                             }
                         }
